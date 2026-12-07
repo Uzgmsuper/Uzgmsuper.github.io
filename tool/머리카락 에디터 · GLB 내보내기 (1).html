@@ -1,0 +1,1453 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>머리카락 에디터 · GLB 내보내기</title>
+<style>
+:root{
+  --bg:#f3f4f8; --panel:#ffffff; --ink:#1c2230; --muted:#667087; --line:#dde1ea; --chip:#eceff5;
+  --accent:#6a4cff; --accent-ink:#ffffff; --stage:#e7ebf2; --ok:#1f9d63; --warn:#c9702a; --hud:rgba(255,255,255,.82);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11131a; --panel:#1a1d27; --ink:#e8ebf3; --muted:#9aa3b8; --line:#2a3041; --chip:#252a3a;
+    --accent:#9684ff; --accent-ink:#0f1018; --stage:#1f2433; --ok:#47c98b; --warn:#e8964f; --hud:rgba(26,29,39,.82);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11131a; --panel:#1a1d27; --ink:#e8ebf3; --muted:#9aa3b8; --line:#2a3041; --chip:#252a3a;
+  --accent:#9684ff; --accent-ink:#0f1018; --stage:#1f2433; --ok:#47c98b; --warn:#e8964f; --hud:rgba(26,29,39,.82);
+  color-scheme:dark;
+}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{height:100%;margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  -webkit-text-size-adjust:100%;overflow:hidden}
+#app{height:100%;display:flex;flex-direction:column}
+#stage{position:relative;flex:0 0 44%;min-height:210px;background:var(--stage);overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.hud{position:absolute;display:flex;gap:6px;align-items:center;z-index:2}
+#hudTL{left:8px;top:8px;flex-direction:column;align-items:flex-start;gap:4px}
+#hudTR{right:8px;top:8px}
+#hudB{left:8px;right:8px;bottom:8px;justify-content:center;flex-wrap:wrap}
+.pill{background:var(--hud);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid var(--line);color:var(--ink);
+  border-radius:999px;padding:4px 10px;font-size:12px;line-height:1.3}
+.pill b{font-weight:650}
+button{font:inherit;color:inherit;cursor:pointer}
+.vbtn{background:var(--hud);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12.5px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.vbtn:active{transform:scale(.96)}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:9px 14px;font-weight:650}
+.primary:disabled{opacity:.5;cursor:default}
+.ghost{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+#toast{position:absolute;left:50%;top:46px;transform:translateX(-50%);max-width:92%;background:#222a;color:#fff;padding:7px 12px;border-radius:10px;
+  font-size:13px;z-index:5;opacity:0;pointer-events:none;transition:opacity .2s;text-align:center}
+#toast.on{opacity:1}
+#panel{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border-top:1px solid var(--line);padding:12px 14px 28px}
+section.card{margin:0 0 16px}
+h2{margin:0 0 8px;font-size:13px;letter-spacing:.02em;color:var(--muted);font-weight:650}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chip{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 4px;text-align:center;font-size:14px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:650}
+.row{display:grid;grid-template-columns:88px 1fr 78px;align-items:center;gap:8px;margin:7px 0}
+.row[hidden]{display:none}
+.row label{font-size:14px}
+.row .val{font-size:12.5px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:30px;accent-color:var(--accent);margin:0}
+.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.line label{display:flex;align-items:center;gap:6px;font-size:14px}
+input[type=color]{width:44px;height:34px;border:1px solid var(--line);border-radius:8px;padding:2px;background:var(--chip)}
+.sw{display:flex;gap:6px;flex-wrap:wrap}
+.sw button{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);padding:0}
+select{font:inherit;color:inherit;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.note b{color:var(--ink)}
+.ok{color:var(--ok)} .warn{color:var(--warn)}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:8px}
+summary{cursor:pointer;font-size:13.5px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:6px}
+td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#modal.on{display:flex}
+#modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;width:min(560px,100%);max-height:90%;display:flex;flex-direction:column;gap:8px}
+#modal textarea{width:100%;min-height:200px;flex:1;font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;resize:vertical}
+@media (min-width:900px){
+  #app{flex-direction:row}
+  #stage{flex:1 1 auto;min-height:0}
+  #panel{flex:0 0 410px;border-top:0;border-left:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="stage" aria-label="3D 미리보기">
+    <canvas id="cv" tabindex="0"></canvas>
+    <div class="hud" id="hudTL"><span class="pill" id="stat">준비 중…</span><span class="pill" id="stat2"></span></div>
+    <div class="hud" id="hudTR"><button class="vbtn" id="btnQuick" type="button">⬇ GLB(zip)</button></div>
+    <div class="hud" id="hudB">
+      <button class="vbtn" data-view="front" type="button">앞</button>
+      <button class="vbtn" data-view="side" type="button">옆</button>
+      <button class="vbtn" data-view="back" type="button">뒤</button>
+      <button class="vbtn" data-view="top" type="button">위</button>
+      <button class="vbtn" data-view="q34" type="button">3/4</button>
+      <button class="vbtn" data-view="full" type="button">전신</button>
+    </div>
+    <div id="toast" role="status"></div>
+  </section>
+
+  <section id="panel">
+    <section class="card">
+      <h2>스타일</h2>
+      <div class="grid4" id="styles"></div>
+    </section>
+
+    <section class="card" id="customCard" hidden>
+      <h2>직접 만들기 <span id="cHint" style="font-weight:400"></span></h2>
+      <div class="btns" style="margin:6px 0">
+        <button class="ghost" data-pre="bob" type="button">✨ 단발</button>
+        <button class="ghost" data-pre="long" type="button">✨ 긴머리</button>
+        <button class="ghost" data-pre="curly" type="button">✨ 곱슬</button>
+        <button class="ghost" data-pre="floor" type="button">✨ 바닥까지</button>
+        <button class="ghost" id="cBang" type="button">✋ 앞머리 전체 드래그</button>
+        <button class="ghost" id="cBang1" type="button">☝️ 앞머리 하나씩</button>
+      </div>
+      <div id="cSliders"></div>
+      <div class="btns" style="margin:8px 0">
+        <button class="ghost" id="cUndo" type="button">↩ 되돌리기</button>
+        <button class="ghost" id="cClear" type="button">전체 지우기</button>
+      </div>
+      <details><summary>더 만지기</summary>
+        <div class="line"><button class="ghost" id="cPlace" type="button" aria-pressed="true">📍 찍기 켜짐</button>
+          <label><input type="checkbox" id="cMirror" checked> 좌우 대칭</label>
+          <label><input type="checkbox" id="cBase"> 두피 베이스</label>
+          <label><input type="checkbox" id="cFree"> 눈 가려도 됨 (바닥까지 길게)</label></div>
+        <div id="cSliders2"></div>
+        <div class="btns" id="cList" style="margin:6px 0"></div>
+        <div class="btns"><button class="ghost" id="cRing" type="button">⭕ 한 바퀴 채우기</button><button class="ghost" id="cDup" type="button">복제</button><button class="ghost" id="cDel" type="button">삭제</button></div>
+      </details>
+      <p class="note"><b>✨ 버튼</b>으로 시작하거나, 위 3D 머리를 <b>톡</b> 눌러 직접 심어요. 방금 만든 뭉치는 슬라이더로 바로 고쳐져요. 내보내기는 <b>머리만</b> 담겨요.</p>
+    </section>
+
+    <section class="card">
+      <h2>머리색</h2>
+      <div class="line"><input type="color" id="color" aria-label="머리색 직접 고르기"><div class="sw" id="swatches"></div></div>
+    </section>
+
+    <section class="card">
+      <h2>조절 <span id="adjHint" style="font-weight:400"></span></h2>
+      <div class="line" id="partLine" hidden><label><input type="checkbox" id="partChk"> 가르마 넣기</label></div>
+      <div id="sliders"></div>
+    </section>
+
+    <section class="card">
+      <h2>보기</h2>
+      <div class="line">
+        <label><input type="checkbox" id="vFace" checked> 얼굴 가이드</label>
+        <label><input type="checkbox" id="vGuide"> 높이 기준선</label>
+        <label><input type="checkbox" id="vWire"> 와이어</label>
+      </div>
+      <div class="line">
+        <label><input type="checkbox" id="vCap" checked> 캡슐 몸</label>
+        <label><input type="checkbox" id="vRot"> 자동 회전</label>
+        <label>몸색 <input type="color" id="bodyColor" value="#e9eef0" aria-label="몸 색"></label>
+      </div>
+      <div class="line"><label>품질
+        <select id="quality">
+          <option value="0.25">가볍게 (0.25)</option>
+          <option value="0.35">보통 (0.35)</option>
+          <option value="0.5" selected>고품질 (0.5)</option>
+          <option value="0.75">매우 높게 (0.75)</option>
+          <option value="1">최고 (1.0)</option>
+        </select></label>
+        <span class="note" style="margin:0">미리보기와 내보내기에 같이 적용돼요. 게임은 0.25~0.5를 써요.</span>
+      </div>
+      <p class="note" id="guideNote" hidden><b style="color:#e0453a">빨간 선</b> y=0.5m(가닥 끝 하한) · <b style="color:#18a7c9">하늘색 선</b> y=1.34m(정면 헤어라인 하한) · 회색 선 y=1.35m(머리 중심)</p>
+    </section>
+
+    <section class="card">
+      <h2>내보내기</h2>
+      <div class="line">
+        <label>좌표
+          <select id="xCoord">
+            <option value="world" selected>캡슐 기준(바닥 y=0)</option>
+            <option value="head">머리 중심이 원점</option>
+          </select></label>
+      </div>
+      <div class="line">
+        <label><input type="checkbox" id="xCap" checked> 캡슐 몸 포함</label>
+        <label><input type="checkbox" id="xVcol" checked> 정점색(음영) 포함</label>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnZip" type="button">⬇ GLB 저장 (.zip)</button>
+        <button class="ghost" id="btnJsonSave" type="button">JSON 저장</button>
+        <button class="ghost" id="btnJson" type="button">JSON 복사/불러오기</button>
+      </div>
+      <div class="btns" style="margin-top:8px">
+        <button class="ghost" id="btnRand" type="button">🎲 무작위</button>
+        <button class="ghost" id="btnReset" type="button">초기화</button>
+        <button class="ghost" id="btnB64" type="button" hidden>GLB Base64 텍스트</button>
+      </div>
+      <p class="note" id="dlNote"></p>
+      <p class="note">저장 시스템이 <b>.glb 확장자를 막아 두어서</b> .glb 와 설정 JSON 을 <b>.zip 한 파일</b>에 담아 드려요. 압축을 풀면 hair_*.glb 가 나와요. 길이 단위는 m(게임 1유닛), 정면은 +Z, 위는 +Y예요.</p>
+      <details>
+        <summary>기준 치수 (캡슐 모델)</summary>
+        <table>
+          <tr><th>항목</th><th>값</th></tr>
+          <tr><td>캡슐 높이 / 반지름</td><td>180 cm / 45 cm</td></tr>
+          <tr><td>머리 중심 높이</td><td>바닥에서 135 cm</td></tr>
+          <tr><td>정면 헤어라인 하한</td><td>134 cm 이상</td></tr>
+          <tr><td>가닥 끝 하한</td><td>50 cm 이상</td></tr>
+          <tr><td>크루컷 / 가르마</td><td>1~6 cm / 3~20 cm</td></tr>
+          <tr><td>긴머리 / 푼 머리</td><td>20~80 cm / 35~95 cm (하한에 걸려 약 78cm에서 끊김)</td></tr>
+          <tr><td>반묶음 아랫머리 / 꼬리</td><td>15~65 cm / 8~70 cm</td></tr>
+          <tr><td>모히칸 높이 / 바닥 폭</td><td>4~30 cm / 9~23 cm</td></tr>
+          <tr><td>대머리 남는 머리</td><td>2~20 cm, 띠 최소 약 7 cm</td></tr>
+        </table>
+      </details>
+    </section>
+  </section>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-label="JSON">
+  <div class="box">
+    <div style="font-weight:650">머리 설정 JSON <span class="note" style="font-weight:400">(서버 hair 와 같은 형식)</span></div>
+    <textarea id="jsonText" spellcheck="false"></textarea>
+    <div class="btns">
+      <button class="ghost" id="mCopy" type="button">복사</button>
+      <button class="primary" id="mApply" type="button">적용(불러오기)</button>
+      <button class="ghost" id="mClose" type="button">닫기</button>
+    </div>
+    <p class="note" id="mMsg"></p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+/* HairGen — HairBuilder.gd(v4) 의 JS 이식. 같은 입력 → 같은 메시(난수 없음).
+ * 좌표: 원점 = 머리 반구 중심, +Y 위, +Z 정면, 반지름 R. 길이 단위 m (게임 1유닛 = 1m).
+ * 기준: 캡슐 높이 1.8 / 반지름 0.45 / 머리 중심 y=1.35.  K = R/0.45, SC = R/0.095.            */
+const HairGen = (function () {
+  'use strict';
+  const PI = Math.PI, TAU = PI * 2;
+  const REF_R = 0.45, EDITOR_R = 0.095, HEAD_CY = 1.35, HAIRLINE_MIN_Y = 1.34, STRAND_FLOOR_Y = 0.5;
+  const KA = [0.0, 0.785, 1.31, 1.745, 2.44, PI];
+  const BANG_K = 0.4835, DETAIL = 0.6, SWEEP = 0.45, LIFT = 0.05, CBANG = 0.4, LC = 0.55, GA = 0.5, CURL_START = 0.4, FRONT_ZONE = 0.9;
+
+  const STYLES = {
+    crew:     { hl: [63.6, 66.0, 76.0, 86.0, 100.0, 106.0], base: 6.0, hang: false, curve: 0.0,  scurve: 0.0 },
+    part:     { hl: [63.6, 68.0, 80.0, 92.0, 108.0, 114.0], base: 6.0, hang: true,  curve: 0.08, scurve: 0.0 },
+    long:     { hl: [63.6, 68.0, 80.0, 94.0, 96.0, 96.0],   base: 0.0, hang: true,  curve: 0.1,  scurve: 0.2 },
+    halfup:   { hl: [63.6, 68.0, 80.0, 94.0, 96.0, 96.0],   base: 0.0, hang: true,  curve: 0.08, scurve: 0.12 },
+    mohawk:   { hl: [63.6, 66.0, 76.0, 86.0, 96.0, 100.0],  base: 0.0, hang: false, curve: 0.0,  scurve: 0.0 },
+    baldback: { hl: [63.6, 70.0, 88.0, 100.0, 108.0, 112.0], base: 4.0, hang: true, curve: 0.04, scurve: 0.0 },
+    loose:    { hl: [63.6, 68.0, 80.0, 96.0, 98.0, 98.0],   base: 0.0, hang: true,  curve: 0.12, scurve: 0.3 },
+  };
+  const STYLE_LIST = [
+    ['none', '없음'], ['crew', '크루컷'], ['part', '가르마'], ['long', '긴머리'],
+    ['halfup', '반묶음'], ['mohawk', '모히칸'], ['baldback', '대머리'], ['loose', '푼 머리'], ['custom', '✏️ 직접'],
+  ];
+  const DEFAULTS = { style: 'long', color: '#3b2a1e', len: 40, vol: 30, bangs: 30, wave: 0, part: 0, gap: 40, curl: 0, tie: 60, tail: 40, side: 20, bald: 50 };
+
+  // ---------- 수학 도우미 ----------
+  const clamp = (x, a, b) => Math.min(Math.max(x, a), b);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const sm = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const wr = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const roundi = (x) => (x >= 0 ? Math.floor(x + 0.5) : -Math.floor(-x + 0.5));
+  const V = {
+    add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+    sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+    mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+    cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: (a) => Math.hypot(a[0], a[1], a[2]),
+    norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 0]; },
+  };
+  function rotated(v, axis, ang) {            // Rodrigues
+    const c = Math.cos(ang), s = Math.sin(ang), d = V.dot(axis, v), x = V.cross(axis, v);
+    return [v[0] * c + x[0] * s + axis[0] * d * (1 - c), v[1] * c + x[1] * s + axis[1] * d * (1 - c), v[2] * c + x[2] * s + axis[2] * d * (1 - c)];
+  }
+  function slerp(a, b, w) {                   // Godot Vector3.slerp 와 같은 식
+    const sa = V.dot(a, a), sb = V.dot(b, b);
+    const lerpV = () => [lerp(a[0], b[0], w), lerp(a[1], b[1], w), lerp(a[2], b[2], w)];
+    if (sa === 0 || sb === 0) return lerpV();
+    let ax = V.cross(a, b); const al = V.dot(ax, ax);
+    if (al === 0) return lerpV();
+    ax = V.mul(ax, 1 / Math.sqrt(al));
+    const l0 = Math.sqrt(sa), rl = lerp(l0, Math.sqrt(sb), w);
+    const ang = Math.atan2(V.len(V.cross(a, b)), V.dot(a, b));
+    return V.mul(rotated(a, ax, ang * w), rl / l0);
+  }
+  function ipol(tbl, x) {
+    for (let k = 1; k < 6; k++) if (x <= KA[k]) return tbl[k - 1] + (tbl[k] - tbl[k - 1]) * (x - KA[k - 1]) / (KA[k] - KA[k - 1]);
+    return tbl[5];
+  }
+
+  const nzCache = {};
+  function noise(nu) {
+    if (nzCache[nu]) return nzCache[nu];
+    const r = new Float32Array(nu);
+    for (let i = 0; i < nu; i++) { const a = Math.sin(i * 12.9898 + 4.1) * 43758.5453; r[i] = a - Math.floor(a); }
+    const w = Math.max(2, roundi(nu / 40));
+    const s = new Float32Array(nu);
+    for (let i = 0; i < nu; i++) {
+      let acc = 0, ws = 0;
+      for (let d = -w; d <= w; d++) { const kk = 1 - Math.abs(d) / (w + 1); acc += r[(i + d + nu) % nu] * kk; ws += kk; }
+      s[i] = acc / ws;
+    }
+    let mn = s[0], mx = s[0];
+    for (const v of s) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
+    const out = new Float32Array(nu);
+    for (let i = 0; i < nu; i++) out[i] = 0.8 * (s[i] - mn) / Math.max(mx - mn, 0.000001) + 0.2 * r[i];
+    return (nzCache[nu] = out);
+  }
+
+  // ---------- 값 정리 ----------
+  const iv = (h, k, d) => clamp(roundi(Number(h[k] !== undefined ? h[k] : d)), 0, 100);
+  function norm(hair) {
+    const style = String(hair.style || 'none');
+    const o = { style, len: iv(hair, 'len', 40), vol: iv(hair, 'vol', 30), bangs: iv(hair, 'bangs', 30), wave: 0, part: 0, gap: 0, curl: 0, tie: 0, tail: 0, side: 0, bald: 0 };
+    if (style === 'part') {
+      o.wave = iv(hair, 'wave', 0); o.curl = iv(hair, 'curl', 0);
+      const p = iv(hair, 'part', 0); o.part = p >= 10 ? p : 30; o.gap = iv(hair, 'gap', 40);
+    } else if (style === 'long' || style === 'loose' || style === 'halfup') {
+      o.wave = iv(hair, 'wave', 0); o.curl = iv(hair, 'curl', 0);
+      const p2 = iv(hair, 'part', 0);
+      if (p2 >= 10) { o.part = p2; o.gap = iv(hair, 'gap', 40); }
+    }
+    if (style === 'halfup') { o.tie = iv(hair, 'tie', 60); o.tail = iv(hair, 'tail', 40); }
+    else if (style === 'mohawk') o.side = iv(hair, 'side', 20);
+    else if (style === 'baldback') { o.bald = iv(hair, 'bald', 50); o.bangs = 0; }
+    return o;
+  }
+  function lenCm(style, lenv) {
+    const t = lenv / 100;
+    if (style === 'crew') return 1 + 5 * t;
+    if (style === 'part') return 3 + 17 * t;
+    if (style === 'halfup') return 15 + 50 * t;
+    if (style === 'mohawk') return 4 + 26 * t;
+    if (style === 'baldback') return 2 + 18 * t;
+    if (style === 'loose') return 35 + 60 * t;
+    return 20 + 60 * t;
+  }
+
+  // ---------- 기하 ----------
+  function surfPoint(t, c) {
+    const eh = c.eh, es = c.es || 0.0, th0 = c.th0, au = c.au, u = c.u;
+    const e = es + (eh - es) * t, se = Math.sin(e), ce = Math.cos(e);
+    let tk = th0 * (0.3 + 0.7 * sm(1 - t, 0, 0.4)) * (1 - 0.45 * c.clo) * (1 - 0.35 * sm(au, 1.8, 2.8));
+    if (es > 0.0001) tk *= 0.3 + 0.7 * sm(t, 0, 0.3);
+    const ue = u + c.sg * Math.pow(t, 1.5) * (1 - 0.6 * c.cb) + c.sgc * 1.5 * Math.sin(PI * Math.pow(t, 0.85));
+    const sue = Math.sin(ue), cue = Math.cos(ue);
+    let rr = c.R + tk + 0.0014 * DETAIL * (c.nn - 0.5) * sm(t, 0.05, 0.4) * c.SC;
+    let sh = 1.0;
+    if (c.pOn) {
+      const qq = sm(t, 0, 0.35);
+      /* w 는 원본에서도 쓰이지 않는 값(ofs 계산에만) */
+      var w = 1 - qq + qq * Math.exp(-Math.pow(c.dl / 0.5, 2));
+      const ed = Math.exp(-Math.pow(c.dl / 0.12, 2));
+      rr -= 0.0025 * ed * c.SC; sh = 1 - 0.22 * ed;
+      rr += LIFT * 0.016 * Math.exp(-c.uw * c.uw / 0.5) * sm(t, 0.35, 1.0) * (1 - c.clo) * c.SC;
+    } else { var w = 0.0; }
+    rr += c.curve * 0.011 * Math.sin(PI * t * t) * sm(au, 0.5, 1.4) * c.SC;
+    rr = Math.max(rr, c.R + (0.003 + 0.010 * cue * cue * sm(t, 0, 0.5)) * c.K);
+    const g = c.sd * c.gh * (0.55 + 0.45 * t) * w;
+    const ofs = [c.Lv[0] * g, 0.0, c.Lv[2] * g];
+    const lo = e > PI * 0.5;
+    const rh = lo ? rr : rr * se;
+    const py = lo ? -rr * (e - PI * 0.5) : rr * ce;
+    return { p: [rh * sue + ofs[0], py, rh * cue + ofs[2]], s: sue, c: cue, ofs, sh, e };
+  }
+  function row(pt, sE, cE, wd, tp, lf, bl, sc) {
+    const lx = lf * bl - 0.0009 * sc * (1 - bl), h = wd * 0.5 * tp, bz = h * 0.55 + lx, ed = lx - bz * 0.3;
+    return [
+      [pt[0] - cE * h + sE * ed, pt[1], pt[2] + sE * h + cE * ed],
+      [pt[0] + sE * (lx + bz), pt[1], pt[2] + cE * (lx + bz)],
+      [pt[0] + cE * h + sE * ed, pt[1], pt[2] - sE * h + cE * ed],
+    ];
+  }
+  const shellR = (p) => (p[1] > 0 ? V.len(p) : Math.hypot(p[0], p[2]));
+  function toR(p, r) {
+    if (p[1] > 0) { const d = V.len(p); return d > 0.000001 ? V.mul(p, r / d) : p; }
+    const d2 = Math.hypot(p[0], p[2]); if (d2 < 0.000001) return p;
+    const s = r / d2; return [p[0] * s, p[1], p[2] * s];
+  }
+  function pushOut(p, rad, clear) {
+    if (p[1] > 0) { const d = V.len(p); if (d >= rad + clear || d < 0.000001) return p; return V.mul(p, (rad + clear) / d); }
+    const r2 = Math.hypot(p[0], p[2]); if (r2 >= rad + clear || r2 < 0.000001) return p;
+    const s = (rad + clear) / r2; return [p[0] * s, p[1], p[2] * s];
+  }
+  const outward = (p) => { const v = p[1] > 0 ? p : [p[0], 0, p[2]]; return V.len(v) > 0.000001 ? V.norm(v) : [0, 1, 0]; };
+
+  function stripTris(idx, base, rows, cols) {
+    for (let r = 0; r < rows - 1; r++) for (let i = 0; i < cols - 1; i++) {
+      const a = base + r * cols + i;
+      idx.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1);
+    }
+  }
+  function addRibbon(M, pts, hws, shs, lf, sideRef) {
+    const n = pts.length; if (n < 2) return;
+    const base = M.verts.length;
+    for (let i = 0; i < n; i++) {
+      const p = pts[i];
+      let tg = V.sub(pts[Math.min(i + 1, n - 1)], pts[Math.max(i - 1, 0)]);
+      tg = V.len(tg) > 0.000001 ? V.norm(tg) : [0, -1, 0];
+      const nv = outward(p);
+      let sd;
+      if (sideRef) sd = V.sub(sideRef, V.mul(tg, V.dot(sideRef, tg))); else sd = V.cross(tg, nv);
+      sd = V.len(sd) > 0.000001 ? V.norm(sd) : [1, 0, 0];
+      const hw = hws[i], bz = hw * 0.55;
+      M.verts.push(V.add(V.sub(p, V.mul(sd, hw)), V.mul(nv, lf - bz * 0.3)));
+      M.verts.push(V.add(p, V.mul(nv, lf + bz)));
+      M.verts.push(V.add(V.add(p, V.mul(sd, hw)), V.mul(nv, lf - bz * 0.3)));
+      const sv = shs[i]; M.shade.push(sv * 0.92, sv * 1.06, sv * 0.92);
+    }
+    stripTris(M.idx, base, n, 3);
+  }
+
+  function styleBounds(style, uw, au, eh, a) {
+    if (style === 'mohawk') {
+      const sau = Math.abs(Math.sin(uw));
+      const ecr = Math.asin(clamp(a.moh_w / (a.rr_c * Math.max(sau, 0.0001)), 0, 1));
+      const ecm = Math.min(ecr, eh);
+      return [0.0, ecm + (eh - ecm) * a.side_k];
+    }
+    if (style === 'baldback') {
+      const b = a.bald_n, wb = 1 - sm(au, 0.7, 1.5);
+      const es = Math.max(eh - a.band, 0) * b;
+      let ee = eh - wb * (eh - eh * 0.78 * (1 - b));
+      ee = Math.max(ee, es + 0.004);
+      return [es, ee];
+    }
+    return [0.0, eh];
+  }
+
+  function addMohawk(M, p, nz) {
+    const nu = nz.length, m = Math.max(10, roundi(48 * p.f));
+    const sect = [[-1, 0], [-0.8, 0.5], [-0.38, 1], [0.38, 1], [0.8, 0.5], [1, 0]];
+    const base = M.verts.length;
+    for (let i = 0; i <= m; i++) {
+      const s = i / m, phi = lerp(-p.e_b, p.e_f, s), cp = Math.cos(phi), sp = Math.sin(phi);
+      const r1 = nz[(i * 5 + 2) % nu], r2 = nz[(i * 3 + 7) % nu];
+      const prof = 0.32 + 0.68 * Math.pow(Math.sin(PI * s), 0.7);
+      const h = p.hh * prof * (0.8 + 0.4 * r1), ww = p.w * (0.88 + 0.24 * r2), rb = p.R + 0.004 * p.K;
+      for (const sc of sect) {
+        const x = ww * sc[0], hf = sc[1], qq = Math.sqrt(Math.max(rb * rb - x * x, 0));
+        const bp = [x, cp * qq, sp * qq];
+        M.verts.push(V.add(bp, V.mul(V.norm(bp), h * hf)));
+        M.shade.push((0.74 + 0.34 * hf) * (0.9 + 0.2 * r1));
+      }
+    }
+    stripTris(M.idx, base, m + 1, 6);
+  }
+
+  function addHalfup(M, p, nz) {
+    const { R, K, q, th0, tie_v, tail_v, vol, wave, up, p_on, floor_rel, e_front, hl } = p;
+    const nu = nz.length;
+    const tie_e = lerp(1.28, 0.62, tie_v);
+    const dt = [0, Math.cos(tie_e), -Math.sin(tie_e)];
+    const rr_end = R + th0 * 1.15 + 0.004 * K;
+    const pt = V.mul(dt, rr_end + 0.006 * K);
+    const ng = Math.max(6, roundi(11 * q)), nr = Math.max(6, roundi(14 * q));
+    let gi = 0;
+    for (const sgn of [1.0, -1.0]) {
+      for (let g = 0; g < ng; g++) {
+        gi++;
+        const fg = (g + 0.5) / ng, u0 = sgn * lerp(0.12, 1.5, fg);
+        if (p_on && Math.abs(wr(u0 - up)) < 0.17) continue;
+        const au0 = Math.abs(u0);
+        let es0 = ipol(hl, au0) * PI / 180 * 0.84;
+        if (au0 < FRONT_ZONE) es0 = Math.min(es0, e_front * 0.92);
+        const d0 = [Math.sin(es0) * Math.sin(u0), Math.cos(es0), Math.sin(es0) * Math.cos(u0)];
+        const r1 = nz[(gi * 7 + 3) % nu];
+        const pts = [], hws = [], shs = [];
+        for (let i = 0; i < nr; i++) {
+          const s = i / (nr - 1), d = slerp(d0, dt, s);
+          let rs = R + th0 * (0.30 + 0.85 * sm(s, 0, 0.5)) + 0.004 * K + 0.006 * K * Math.sin(PI * s);
+          if (i === nr - 1) rs = rr_end;
+          pts.push(V.mul(d, rs));
+          hws.push(R * 0.075 * (0.85 + 0.3 * r1) * (1 - 0.45 * s));
+          shs.push((0.92 + 0.2 * r1) * (1 + 0.08 * s));
+        }
+        addRibbon(M, pts, hws, shs, 0.0012 * K, null);
+      }
+    }
+    const nt = dt, c0 = V.add(pt, V.mul(nt, 0.010 * K));
+    const b1 = [1, 0, 0], b2 = V.norm(V.cross(nt, b1));
+    const rb = (0.080 + 0.020 * vol) * K, nseg = 10, ring0 = M.verts.length;
+    for (let rw = 0; rw < 2; rw++) {
+      const ax = V.add(c0, V.mul(nt, -0.007 * K + 0.014 * K * rw));
+      for (let k = 0; k <= nseg; k++) {
+        const a = TAU * k / nseg;
+        M.verts.push(V.add(ax, V.mul(V.add(V.mul(b1, Math.cos(a)), V.mul(b2, Math.sin(a))), rb)));
+        M.shade.push(0.40);
+      }
+    }
+    stripTris(M.idx, ring0, 2, nseg + 1);
+    let lt = (0.08 + 0.62 * tail_v) * K;
+    lt = Math.min(lt, pt[1] - floor_rel);
+    if (lt < 0.01 * K) return;
+    const nstr = Math.max(6, roundi(14 * q)), ns = Math.max(7, roundi(16 * q));
+    const clear = (0.05 + 0.03 * vol) * K, amp = (0.04 + 0.06 * tie_v) * K;
+    for (let g = 0; g < nstr; g++) {
+      const s1 = nz[(g * 11 + 5) % nu], s2 = nz[(g * 17 + 9) % nu];
+      const th = TAU * (g + s1 * 0.6) / nstr, rd0 = (0.026 + 0.040 * s2) * K;
+      const off0 = V.mul(V.add(V.mul(b1, Math.cos(th)), V.mul(b2, Math.sin(th))), rd0);
+      const tp = [], tw = [], ts = [];
+      for (let i = 0; i <= ns; i++) {
+        const s = i / ns;
+        const bundle = 1 - 0.45 * sm(s, 0, 0.45) + 0.7 * sm(s, 0.55, 1.0);
+        const c = V.add(V.add(c0, V.mul(nt, amp * Math.sin(PI * s) * (1 - 0.3 * s))), [0, -lt * Math.pow(s, 1.25), 0]);
+        const wv = wave * 0.012 * K * Math.sin(s * 40 + g) * Math.sqrt(s);
+        let pos = V.add(V.add(c, V.mul(off0, bundle)), [wv, 0, 0]);
+        pos = pushOut(pos, R, clear * sm(s, 0.05, 0.5));
+        tp.push(pos);
+        tw.push((0.016 + 0.009 * s2) * K * (0.8 + 0.8 * sm(s, 0.4, 1.0)) * (1 - 0.6 * Math.pow(s, 3)));
+        ts.push((0.90 + 0.22 * s1) * (1 - 0.08 * s));
+      }
+      addRibbon(M, tp, tw, ts, 0.0012 * K, V.add(V.mul(b1, -Math.sin(th)), V.mul(b2, Math.cos(th))));
+    }
+  }
+
+  // ---------- 메시 생성 ----------
+  function build(hair, radius, density) {
+    if (hair && hair.style === 'custom') return buildCustom(hair, radius, density);
+    const hn = norm(hair), style = hn.style;
+    if (!STYLES[style]) return null;
+    const S = STYLES[style], hl = S.hl, R = radius, K = R / REF_R, SC = R / EDITOR_R;
+    const f = clamp(density, 0.1, 1.0), q = Math.sqrt(f);
+    const half_u = roundi(80 * f), NU = 2 * half_u, CN = half_u + 1, NE = Math.max(3, roundi(16 * f));
+    const half_l = roundi(120 * f), NLK = 2 * half_l, LR = Math.max(3, roundi(4 * q)), LH = Math.max(6, roundi(13 * q)), RT = NE + 1;
+    const nz = noise(NU);
+    const lenv = hn.len, vol = hn.vol / 100, bangs = hn.bangs / 100;
+    let wave = hn.wave / 100;
+    const is_loose = style === 'loose', is_bald = style === 'baldback';
+    if (is_loose) wave = 0.3 + 0.7 * wave;
+    const curl = hn.curl / 100, gapv = hn.gap / 100, part_i = hn.part, p_on = part_i >= 10;
+    const up = p_on ? (part_i / 100 - 0.5) * 1.2 : 0.0;
+    const vol_e = 0.6 + 0.8 * vol, curve = S.curve, scurve = S.scurve, hang = S.hang;
+    const len_cm = lenCm(style, lenv);
+    let lh0 = 0.0; if (hang) lh0 = Math.max(0, len_cm - S.base) / 100 * K;
+    const th0 = Math.max(0.008, (0.015 + 0.065 * vol) * (0.4 + 0.6 * clamp(len_cm / 15, 0, 1))) * K;
+    const gh = p_on ? (0.0008 + 0.0117 * gapv + 0.02 * Math.pow(gapv, 4)) * K : 0.0;
+    const sidev = hn.side / 100, bald_n = hn.bald / 100, tie_v = hn.tie / 100, tail_v = hn.tail / 100;
+    let th_sh = th0; const moh_w = R * (0.10 + 0.16 * vol), band = 0.16;
+    let sb = {}, sb_on = false;
+    if (style === 'mohawk') { th_sh = (0.004 + 0.05 * sidev) * K; sb = { moh_w, rr_c: R + th_sh + 0.004 * K, side_k: sm(hn.side, 0, 4) }; sb_on = true; }
+    else if (is_bald) { sb = { bald_n, band }; sb_on = true; }
+    const lv = [Math.cos(up), 0.0, -Math.sin(up)];
+    const rr_max = R + th0 * 0.3 + 0.02 * K;
+    const e_front = Math.acos(clamp((HAIRLINE_MIN_Y - HEAD_CY) * K / rr_max, -1, 1));
+    const floor_rel = (STRAND_FLOOR_Y - HEAD_CY) * K;
+
+    const M = { verts: [], shade: [], idx: [] };
+    const col_ext = new Float32Array(2 * CN);
+    M.verts.length = 2 * RT * CN; M.shade.length = 2 * RT * CN;
+    for (let p = 0; p < 2; p++) for (let k = 0; k < CN; k++) {
+      const u = up + p * PI + k * PI / (CN - 1), dp = wr(u - up), uw = wr(u), au = Math.abs(uw);
+      const n1 = nz[(p * (CN - 1) + k) % NU], sd = p === 1 ? -1.0 : 1.0;
+      const dl = Math.min(Math.abs(dp), Math.abs(wr(u - up - PI)));
+      const clo = p_on ? Math.exp(-Math.pow(dl / 0.35, 2)) : 0.0, cb = p_on ? CBANG : 0.0;
+      const tg = Math.tanh(dp / 0.05) * Math.exp(-Math.pow(dp / 0.9, 2));
+      const sg = tg * (p_on ? SWEEP * 0.6 : 0.0), sgc = tg * cb * 0.5;
+      const e0 = ipol(hl, au) * PI / 180 + bangs * BANG_K * Math.exp(-uw * uw / 0.64) + 0.02 * (n1 - 0.5)
+        + cb * 0.5 * Math.sin(PI * clamp(Math.abs(dp) / 1.15, 0, 1)) * Math.exp(-uw * uw / 0.9);
+      let eh = au < FRONT_ZONE ? Math.min(e0, e_front) : e0, es = 0.0;
+      if (sb_on) { const b = styleBounds(style, uw, au, eh, sb); es = b[0]; eh = b[1]; }
+      col_ext[p * CN + k] = eh - es;
+      const ctx = { eh, es, th0: th_sh, clo, au, uw, u, sg, cb, sgc, nn: n1, pOn: p_on, dl, sd, gh, Lv: lv, R, K, SC, curve };
+      for (let r = 0; r < RT; r++) {
+        const t = r / NE, sp = surfPoint(t, ctx), vi = p * RT * CN + r * CN + k;
+        M.verts[vi] = sp.p;
+        M.shade[vi] = (0.88 + 0.24 * n1) * (1 + 0.14 * Math.exp(-Math.pow((sp.e - 0.75) / 0.33, 2))) * sp.sh * (style === 'mohawk' ? 0.85 : 1.0);
+      }
+    }
+    for (let p = 0; p < 2; p++) {
+      const b = p * RT * CN;
+      for (let r = 0; r < RT - 1; r++) for (let i = 0; i < CN - 1; i++) {
+        if (is_bald && col_ext[p * CN + i] < 0.03 && col_ext[p * CN + i + 1] < 0.03) continue;
+        const a = b + r * CN + i, bb = a + 1, c2 = a + CN, d = c2 + 1;
+        M.idx.push(a, c2, bb, bb, c2, d);
+      }
+    }
+    if (p_on) {
+      const lines = [[0, 0, 1, CN - 1], [0, CN - 1, 1, 0]];
+      for (const ln of lines) {
+        const bb0 = M.verts.length;
+        for (let r = 0; r < RT; r++) {
+          const pa = M.verts[ln[0] * RT * CN + r * CN + ln[1]], pb = M.verts[ln[2] * RT * CN + r * CN + ln[3]];
+          const dv = V.sub(pb, pa), dn = V.len(dv), dvn = dn > 0.000001 ? V.mul(dv, 1 / dn) : lv;
+          const ra = shellR(pa), rb = shellR(pb), rm = Math.max(Math.min(ra, rb) - 0.0015 * K, R + 0.002 * K);
+          for (let kb = 0; kb < 5; kb++) {
+            const fb = kb / 4;
+            const pt = V.add(V.sub(pa, V.mul(dvn, 0.004 * K)), V.mul(V.add(V.sub(pb, pa), V.mul(dvn, 0.008 * K)), fb));
+            M.verts.push(toR(pt, rm)); M.shade.push(0.32);
+          }
+        }
+        for (let r = 0; r < RT - 1; r++) for (let i = 0; i < 4; i++) {
+          const a3 = bb0 + r * 5 + i; M.idx.push(a3, a3 + 5, a3 + 1, a3 + 1, a3 + 5, a3 + 6);
+        }
+      }
+    }
+    if (hang && lh0 > 0.003 * K) {
+      const du = (PI - GA) / half_l, lt = LR + LH;
+      for (let j = 0; j < NLK; j++) {
+        const jj = j % half_l, r1 = nz[(j * 7 + 3) % NU], r2 = nz[(j * 13 + 5) % NU], r3 = nz[(j * 5 + 11) % NU];
+        const lay = j & 1, sgn = j < half_l ? 1.0 : -1.0;
+        const u = sgn * (GA + du * (jj + 0.5 + (r1 - 0.5) * 0.8));
+        const dp = wr(u - up), au = Math.abs(u), sd = dp < 0 ? -1.0 : 1.0;
+        const dl = Math.min(Math.abs(dp), Math.abs(wr(u - up - PI)));
+        const clo = p_on ? Math.exp(-Math.pow(dl / 0.35, 2)) : 0.0, cb = p_on ? CBANG : 0.0;
+        const tg = Math.tanh(dp / 0.05) * Math.exp(-Math.pow(dp / 0.9, 2));
+        const sg = tg * (p_on ? SWEEP * 0.6 : 0.0), sgc = tg * cb * 0.5;
+        const e0 = ipol(hl, au) * PI / 180 + bangs * BANG_K * Math.exp(-u * u / 0.64) + 0.02 * (r1 - 0.5)
+          + cb * 0.5 * Math.sin(PI * clamp(Math.abs(dp) / 1.15, 0, 1)) * Math.exp(-u * u / 0.9);
+        let eh = au < FRONT_ZONE ? Math.min(e0, e_front) : e0, es = 0.0;
+        if (sb_on) { const b = styleBounds(style, u, au, eh, sb); es = b[0]; eh = b[1]; }
+        let lh = lh0 * sm(au, 0.7, 1.4) * (0.6 + 0.4 * sm(au, 1.4, 2.8)) * (0.8 + 0.3 * r2);
+        if (is_bald) lh *= sm(eh - es, band * 0.4, band * 0.9);
+        if (lh < 0.003 * K) continue;
+        const ctx = { eh, es, th0, clo, au, uw: u, u, sg, cb, sgc, nn: r1, pOn: p_on, dl, sd, gh, Lv: lv, R, K, SC, curve };
+        const endp = surfPoint(1.0, ctx), ph = endp.p;
+        lh = Math.min(lh, ph[1] - floor_rel);
+        if (lh < 0.003 * K) continue;
+        const tr = 0.38 + 0.3 * r3, wd = du * R * 2.6 * (0.85 + 0.3 * r3) * (is_loose ? 1.2 : 1.0);
+        const lfs = (0.0012 + 0.001 * lay) * SC, kb = 1 + LC * 0.4 * (r3 - 0.5), base = M.verts.length;
+        for (let r = 0; r < LR; r++) {
+          const tt = tr + (1 - tr) * r / (LR - 1), a = sm(r, 0, LR - 1), sp = surfPoint(tt, ctx);
+          const rowv = row(sp.p, sp.s, sp.c, wd, 0.12 + 0.88 * a, lfs, a, SC);
+          const fr = (0.88 + 0.24 * r1) * kb * (0.8 + 0.2 * a);
+          M.verts.push(rowv[0], rowv[1], rowv[2]); M.shade.push(fr * 0.92, fr * 1.06, fr * 0.92);
+        }
+        const sE = endp.s, cE = endp.c, fo2 = endp.ofs, lm = lh / K;
+        for (let kk = 1; kk <= LH; kk++) {
+          const qk = kk / LH; let s = qk * lh, oc = 0.0;
+          if (curl > 0.001 && qk > CURL_START) {
+            const th_max = curl * PI * 1.15, rho = ((1 - CURL_START) * lh) / th_max, th = (qk - CURL_START) * lh / rho;
+            s = CURL_START * lh + rho * Math.sin(th); oc = rho * (1 - Math.cos(th));
+          }
+          let o = (0.004 + (vol_e - 1) * 0.01) * sm(qk, 0, 0.5) - 0.004 * sm(qk, 0, 0.4)
+            + (vol_e - 1) * 0.012 * qk + 0.0014 * DETAIL * (r1 - 0.5) * sm(qk, 0, 0.4)
+            + 0.007 * (r1 - 0.5) * qk * Math.min(1, lm * 30)
+            + curve * Math.min(0.055, 0.08 * lm) * Math.sin(PI * Math.pow(qk, 0.8))
+            + scurve * Math.min(0.03, 0.05 * lm) * Math.sin(2 * PI * qk);
+          o *= (1 - 0.3 * sm(au, 1.9, 2.8)) * SC; o += oc;
+          const wv = (wave * 0.015 * Math.sin(s * 50 + u * 3 + 0.6 * r3) + 0.01 * (r2 - 0.5) * Math.sin(s * 30)) * Math.sqrt(qk) * K;
+          const z = sm(qk, 0, 0.3);
+          let pp = [ph[0] - fo2[0] * z + sE * o + cE * wv, ph[1] - s, ph[2] - fo2[2] * z + cE * o - sE * wv];
+          let rs = sE, rc = cE;
+          if (is_loose) {
+            const sw = sm(au, 1.0, 1.6) * (1 - sm(au, 2.3, 2.9));
+            if (sw > 0.001) {
+              const da = Math.min(1.05, Math.max(au - 0.8, 0)) * sw * sm(qk, 0.04, 0.45);
+              const rh = Math.hypot(pp[0], pp[2]), az = Math.atan2(pp[0], pp[2]) - sgn * da;
+              pp[0] = rh * Math.sin(az); pp[2] = rh * Math.cos(az); rs = Math.sin(az); rc = Math.cos(az);
+            }
+          }
+          pp = pushOut(pp, R, 0.012 * K);
+          const rowv = row(pp, rs, rc, wd, 1 - 0.7 * Math.pow(qk, 2.4), lfs, 1.0, SC);
+          const fr = (0.88 + 0.24 * r1) * kb * (1 - 0.06 * qk) * (1 + 0.1 * qk * (r2 - 0.4));
+          M.verts.push(rowv[0], rowv[1], rowv[2]); M.shade.push(fr * 0.92, fr * 1.06, fr * 0.92);
+        }
+        for (let r = 0; r < lt - 1; r++) for (let i = 0; i < 2; i++) {
+          const a2 = base + r * 3 + i, bb2 = a2 + 1, c3 = a2 + 3, d2 = a2 + 4;
+          M.idx.push(a2, c3, bb2, bb2, c3, d2);
+        }
+      }
+    }
+    if (style === 'halfup') {
+      addHalfup(M, { R, K, q, th0, tie_v, tail_v, vol, wave, up, p_on, floor_rel, e_front, hl }, nz);
+    } else if (style === 'mohawk') {
+      const e_f = Math.min(ipol(hl, 0.0) * PI / 180 + bangs * BANG_K, e_front), e_b = ipol(hl, PI) * PI / 180;
+      addMohawk(M, { R, K, f, hh: len_cm / 100 * K, w: moh_w, e_f, e_b }, nz);
+    }
+    const n = M.verts.length, pos = new Float32Array(n * 3), nrm = new Float32Array(n * 3), gray = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const v = M.verts[i];
+      let nv = v[1] > 0 ? V.norm(v) : V.norm([v[0], 0, v[2]]);
+      if (V.len(nv) < 0.5) nv = [0, 1, 0];
+      pos[i * 3] = v[0]; pos[i * 3 + 1] = v[1]; pos[i * 3 + 2] = v[2];
+      nrm[i * 3] = nv[0]; nrm[i * 3 + 1] = nv[1]; nrm[i * 3 + 2] = nv[2];
+      gray[i] = clamp(M.shade[i] * (1 + 0.1 * clamp(-v[1] / (0.6 * K), 0, 1)) * 0.85, 0, 1);
+    }
+    return { pos, nrm, gray, idx: new Uint32Array(M.idx), tris: M.idx.length / 3, verts: n };
+  }
+
+  // ---------- 직접 만들기: 뭉치(lock) 목록 → 리본 메시 ----------
+  function buildCustom(h, radius, density) {
+    const K = radius / REF_R, f = clamp(density, 0.1, 1), q = Math.sqrt(f), nz = noise(2 * roundi(80 * f)), nn = nz.length;
+    const L = Array.isArray(h.locks) ? h.locks.slice(0, 800) : [], M = { verts: [], shade: [], idx: [] };
+    const nb = Math.max(8, roundi(18 * q)), floor = ((h.free ? 0.02 : STRAND_FLOOR_Y) - HEAD_CY) * K, R = radius, grav = [0, -1, 0];
+    L.forEach((l, li) => {
+      const u = l.u * PI / 180, e = l.e * PI / 180, r1 = nz[(li * 7 + 3) % nn];
+      let p = V.mul([Math.sin(e) * Math.sin(u), Math.cos(e), Math.sin(e) * Math.cos(u)], R + 0.003 * K);
+      const lfac = 0.35 + 1.3 * (h.gl == null ? 50 : h.gl) / 100, gw = h.gw || 0;
+      const n = Math.max(nb, Math.min(40, Math.ceil(l.len * lfac / 100 * K / 0.1)));   // 긴 머리는 마디를 더 촘촘히
+      const step = l.len * lfac / 100 * K / n, hw0 = l.wid / 200 * K, bend = (l.bend - 50) / 50 * 0.6, wv = Math.min(100, l.wave + gw) / 100 * 0.3, cu = Math.min(100, l.curl + gw * 0.35) / 100 * 0.55;
+      const pts = [p], hws = [hw0], shs = [0.95 + 0.15 * r1];
+      const guard = !h.free && Math.abs(Math.atan2(Math.sin(u), Math.cos(u))) < 1.05;   // 정면 뭉치는 눈높이(-3cm) 아래로 안 내려오게
+      for (let i = 1; i <= n; i++) {
+        const s = i / n, nv = outward(p);
+        let ts = V.sub(grav, V.mul(nv, V.dot(grav, nv)));
+        ts = V.len(ts) > 0.25 ? V.norm(ts) : V.norm([Math.sin(u), -0.3, Math.cos(u)]);
+        const w = l.drp / 100 * sm(s, 0.05, 0.7);
+        let d = V.norm(V.add(V.mul(ts, 1 - w), V.mul(grav, w)));
+        d = rotated(d, nv, bend * Math.sin(PI * s) + wv * Math.cos(s * 10 + u * 0.8) * 0.5);
+        if (cu > 0) { const ax = V.cross(nv, d); if (V.len(ax) > 0.0001) d = rotated(d, V.norm(ax), -cu * sm(s, 0.4, 1) * 0.5); }
+        p = pushOut(V.add(p, V.mul(d, step)), R, (0.004 + 0.010 * sm(s, 0.05, 0.6)) * K);
+        if (guard && p[1] < (h.gy == null ? -3 : h.gy) / 100 * K) break;
+        const hit = p[1] < floor; if (hit) p = [p[0], floor, p[2]];
+        pts.push(p); hws.push(hw0 * (1 + 0.15 * sm(s, 0, 0.5)) * (1 - 0.3 * Math.pow(s, 3)) + 0.002 * K); shs.push((0.9 + 0.2 * nz[(li * 3 + i) % nn]) * (1 - 0.06 * s));
+        if (hit) break;
+      }
+      if (pts.length < 2) return;
+      // 머리통 곡면을 따라 감싸는 띠(가운데만 솟지 않게) + 겹치는 층마다 살짝 띄움
+      const rb = M.verts.length, lift = 0.0012 * K * (1 + li % 3), lf2 = (v) => { const w = V.add(v, V.mul(outward(v), lift)); if (w[1] < floor) w[1] = floor; return w; };
+      pts.forEach((pp, i) => {
+        let tg = V.sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]); tg = V.len(tg) > 0.000001 ? V.norm(tg) : [0, -1, 0];
+        let sd = V.cross(tg, outward(pp)); sd = V.len(sd) > 0.000001 ? V.norm(sd) : [1, 0, 0];
+        const rc = shellR(pp), sv = shs[i];
+        M.verts.push(lf2(toR(V.sub(pp, V.mul(sd, hws[i])), rc)), lf2(pp), lf2(toR(V.add(pp, V.mul(sd, hws[i])), rc)));
+        M.shade.push(sv * 0.92, sv * 1.06, sv * 0.92);
+      });
+      stripTris(M.idx, rb, pts.length, 3);
+    });
+    const m = M.verts.length; let out = null;
+    if (m) {
+      const pos = new Float32Array(m * 3), nrm = new Float32Array(m * 3), gray = new Float32Array(m);
+      M.verts.forEach((v, i) => {
+        let nv = v[1] > 0 ? V.norm(v) : V.norm([v[0], 0, v[2]]); if (V.len(nv) < 0.5) nv = [0, 1, 0];
+        pos.set(v, i * 3); nrm.set(nv, i * 3); gray[i] = clamp(M.shade[i] * (1 + 0.1 * clamp(-v[1] / (0.6 * K), 0, 1)) * 0.85, 0, 1);
+      });
+      out = { pos, nrm, gray, idx: new Uint32Array(M.idx), tris: M.idx.length / 3, verts: m };
+    }
+    if (!h.base) return out;
+    const b = build({ style: 'crew', len: 20, vol: 20, bangs: 20 }, radius, density);
+    if (!b || !out) return b || out;
+    const j = new Uint32Array(out.idx.length + b.idx.length); j.set(out.idx);
+    for (let i = 0; i < b.idx.length; i++) j[out.idx.length + i] = b.idx[i] + out.verts;
+    const cat = (x, y) => { const z = new Float32Array(x.length + y.length); z.set(x); z.set(y, x.length); return z; };
+    return { pos: cat(out.pos, b.pos), nrm: cat(out.nrm, b.nrm), gray: cat(out.gray, b.gray), idx: j, tris: j.length / 3, verts: out.verts + b.verts };
+  }
+
+  // ---------- 캡슐(캐릭터 몸) 메시: 높이 1.8, 반지름 0.45, 바닥 y=0 ----------
+  function capsule(R, H, seg, rings) {
+    R = R || 0.45; H = H || 1.8; seg = seg || 40; rings = rings || 14;
+    const prof = [];                                   // [r, y, nr, ny]
+    const cb = R, ct = H - R;
+    for (let i = 0; i <= rings; i++) { const a = -PI / 2 + (PI / 2) * i / rings; prof.push([R * Math.cos(a), cb + R * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    for (let i = 0; i <= rings; i++) { const a = (PI / 2) * i / rings; prof.push([R * Math.cos(a), ct + R * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    const pos = [], nrm = [], idx = [];
+    for (let j = 0; j < prof.length; j++) for (let k = 0; k <= seg; k++) {
+      const th = TAU * k / seg, c = Math.cos(th), s = Math.sin(th), p = prof[j];
+      pos.push(p[0] * s, p[1], p[0] * c); nrm.push(p[2] * s, p[3], p[2] * c);
+    }
+    for (let j = 0; j < prof.length - 1; j++) for (let k = 0; k < seg; k++) {
+      const a = j * (seg + 1) + k, b = a + 1, c = a + seg + 1, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+    return { pos: new Float32Array(pos), nrm: new Float32Array(nrm), idx: new Uint32Array(idx) };
+  }
+
+  return { build, capsule, norm, lenCm, STYLES, STYLE_LIST, DEFAULTS, REF_R, HEAD_CY, STRAND_FLOOR_Y, HAIRLINE_MIN_Y };
+})();
+if (typeof module !== 'undefined') module.exports = HairGen;
+
+</script>
+<script>
+/* GlbExport — 의존성 없는 GLB(glTF 2.0 binary) 작성기 + 무압축 ZIP 작성기.
+ * 머리 메시(위치 · 법선 · 정점색 COLOR_0 · 인덱스) + 선택적으로 캡슐 몸. 재질은 baseColorFactor(머리색, 선형) × 정점색(음영 회색).
+ * 게임(HairBuilder.make_material)과 같은 구성: vertex_color_use_as_albedo + albedo_color, 양면, roughness 0.62, metallic 0. */
+const GlbExport = (function () {
+  'use strict';
+  const srgb2lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  function hexToLinear(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+    const n = m ? parseInt(m[1], 16) : 0x3b2a1e;
+    return [srgb2lin(((n >> 16) & 255) / 255), srgb2lin(((n >> 8) & 255) / 255), srgb2lin((n & 255) / 255)];
+  }
+  const pad4 = (n) => (n + 3) & ~3;
+
+  /* opts: { hair: {pos,nrm,gray,idx} | null, hairColor:'#rrggbb', vertexColors:bool, capsule: {pos,nrm,idx} | null,
+   *         bodyColor:'#rrggbb', mode:'world'|'head', headY:1.35, extras:object }                                 */
+  function buildGlb(opts) {
+    const chunks = [];            // {bytes: Uint8Array}
+    const bufferViews = [], accessors = [], meshes = [], nodes = [], materials = [];
+    let offset = 0;
+    function addView(bytes, target) {
+      const start = offset; chunks.push(bytes); offset += bytes.byteLength;
+      const padn = pad4(offset) - offset; if (padn) { chunks.push(new Uint8Array(padn)); offset += padn; }
+      bufferViews.push({ buffer: 0, byteOffset: start, byteLength: bytes.byteLength, target });
+      return bufferViews.length - 1;
+    }
+    function addAccessor(view, comp, count, type, minmax) {
+      const a = { bufferView: view, componentType: comp, count, type };
+      if (minmax) { a.min = minmax[0]; a.max = minmax[1]; }
+      accessors.push(a); return accessors.length - 1;
+    }
+    function bounds(pos) {
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (let i = 0; i < pos.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], pos[i + k]); mx[k] = Math.max(mx[k], pos[i + k]); }
+      return [mn, mx];
+    }
+    const f32 = (a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    function addMesh(name, geo, colors4, matIndex) {
+      const attrs = {};
+      attrs.POSITION = addAccessor(addView(f32(geo.pos), 34962), 5126, geo.pos.length / 3, 'VEC3', bounds(geo.pos));
+      attrs.NORMAL = addAccessor(addView(f32(geo.nrm), 34962), 5126, geo.nrm.length / 3, 'VEC3');
+      if (colors4) attrs.COLOR_0 = addAccessor(addView(f32(colors4), 34962), 5126, colors4.length / 4, 'VEC4');
+      const ix = addAccessor(addView(f32(geo.idx), 34963), 5125, geo.idx.length, 'SCALAR');
+      meshes.push({ name, primitives: [{ attributes: attrs, indices: ix, material: matIndex, mode: 4 }] });
+      return meshes.length - 1;
+    }
+    const world = opts.mode !== 'head', headY = opts.headY === undefined ? 1.35 : opts.headY;
+    if (opts.hair) {
+      const h = opts.hair; let col4 = null;
+      if (opts.vertexColors !== false) {
+        col4 = new Float32Array(h.gray.length * 4);
+        for (let i = 0; i < h.gray.length; i++) { col4[i * 4] = col4[i * 4 + 1] = col4[i * 4 + 2] = h.gray[i]; col4[i * 4 + 3] = 1; }
+      }
+      const lin = hexToLinear(opts.hairColor);
+      materials.push({ name: 'HairMat', pbrMetallicRoughness: { baseColorFactor: [lin[0], lin[1], lin[2], 1], metallicFactor: 0, roughnessFactor: 0.62 }, doubleSided: true });
+      const mi = addMesh('Hair', h, col4, materials.length - 1);
+      nodes.push({ name: 'Hair', mesh: mi, translation: [0, world ? headY : 0, 0] });
+    }
+    if (opts.capsule) {
+      const lin = hexToLinear(opts.bodyColor || '#e9eef0');
+      materials.push({ name: 'BodyMat', pbrMetallicRoughness: { baseColorFactor: [lin[0], lin[1], lin[2], 1], metallicFactor: 0, roughnessFactor: 0.8 }, doubleSided: false });
+      const mi = addMesh('Capsule', opts.capsule, null, materials.length - 1);
+      nodes.push({ name: 'Capsule', mesh: mi, translation: [0, world ? 0 : -headY, 0] });
+    }
+    const total = offset;
+    const json = {
+      asset: { version: '2.0', generator: 'Hair Editor (HairBuilder v4 port)', extras: opts.extras || {} },
+      scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials, accessors, bufferViews,
+      buffers: [{ byteLength: total }],
+    };
+    const jb = new TextEncoder().encode(JSON.stringify(json));
+    const jlen = pad4(jb.length), blen = pad4(total);
+    const out = new Uint8Array(12 + 8 + jlen + 8 + blen), dv = new DataView(out.buffer);
+    dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, out.length, true);
+    dv.setUint32(12, jlen, true); dv.setUint32(16, 0x4e4f534a, true);
+    out.set(jb, 20); for (let i = jb.length; i < jlen; i++) out[20 + i] = 0x20;
+    const bo = 20 + jlen; dv.setUint32(bo, blen, true); dv.setUint32(bo + 4, 0x004e4942, true);
+    let p = bo + 8; for (const c of chunks) { out.set(c, p); p += c.byteLength; }
+    return out;
+  }
+
+  // ---------- ZIP (store) ----------
+  let crcTable = null;
+  function crc32(bytes) {
+    if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+    let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function buildZip(files, date) {          // files: [{name, data:Uint8Array}]
+    const d = date || new Date();
+    const dosTime = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff;
+    const dosDate = ((((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate())) & 0xffff;
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    for (const f of files) {
+      const nb = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+      const lh = new Uint8Array(30 + nb.length), dv = new DataView(lh.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(6, 0x0800, true); dv.setUint16(8, 0, true);
+      dv.setUint16(10, dosTime, true); dv.setUint16(12, dosDate, true); dv.setUint32(14, crc, true);
+      dv.setUint32(18, sz, true); dv.setUint32(22, sz, true); dv.setUint16(26, nb.length, true); dv.setUint16(28, 0, true);
+      lh.set(nb, 30); parts.push(lh, f.data);
+      const ch = new Uint8Array(46 + nb.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+      cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+      cv.setUint32(20, sz, true); cv.setUint32(24, sz, true); cv.setUint16(28, nb.length, true);
+      cv.setUint32(42, off, true); ch.set(nb, 46); central.push(ch);
+      off += lh.length + sz;
+    }
+    let csz = 0; for (const c of central) csz += c.length;
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, csz, true); ev.setUint32(16, off, true);
+    let total = off + csz + 22; const out = new Uint8Array(total); let p = 0;
+    for (const a of parts.concat(central, [end])) { out.set(a, p); p += a.length; }
+    return out;
+  }
+  return { buildGlb, buildZip, crc32, hexToLinear };
+})();
+if (typeof module !== 'undefined') module.exports = GlbExport;
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var R = HairGen.REF_R, HEAD_Y = HairGen.HEAD_CY;
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+
+  // ------------------------------------------------------------------ 상태
+  var SLIDERS = [
+    { id: 'len', label: '길이', min: 0, max: 100 },
+    { id: 'vol', label: '볼륨', min: 0, max: 100 },
+    { id: 'bangs', label: '앞머리', min: 0, max: 100 },
+    { id: 'wave', label: '웨이브', min: 0, max: 100 },
+    { id: 'curl', label: 'C컬', min: 0, max: 100 },
+    { id: 'part', label: '가르마 위치', min: 10, max: 90 },
+    { id: 'gap', label: '가르마 틈', min: 0, max: 100 },
+    { id: 'tie', label: '묶는 높이', min: 0, max: 100 },
+    { id: 'tail', label: '꼬리 길이', min: 0, max: 100 },
+    { id: 'side', label: '옆머리 길이', min: 0, max: 100 },
+    { id: 'bald', label: '벗겨진 범위', min: 0, max: 100 }
+  ];
+  var LABEL_OVERRIDE = { mohawk: { len: '높이', vol: '폭' }, baldback: { len: '길이', vol: '두께' } };
+  var PALETTE = ['#1b1b1f', '#3b2a1e', '#6b4423', '#a0662d', '#d9a441', '#ecd9a6', '#8d939e', '#c4373d', '#e06fa2', '#4aa3ff', '#7a4bd6', '#f2f2f2'];
+  var KEYS = ['style', 'color', 'len', 'vol', 'bangs', 'wave', 'part', 'gap', 'curl', 'tie', 'tail', 'side', 'bald'];
+  var STORE_KEY = 'hairEditor.v4';
+
+  var state = Object.assign({}, HairGen.DEFAULTS, { style: 'halfup' });
+  var lastPart = 30;
+  var view = { face: true, guide: false, wire: false, capsule: true, rotate: false, quality: 0.5, body: '#e9eef0' };
+  var xopt = { coord: 'world', cap: true, vcol: true };
+
+  function hairJson() {
+    var o = {}; KEYS.forEach(function (k) { o[k] = state[k]; });
+    o.locks = (state.locks || []).map(cleanLock); o.base = state.base ? 1 : 0; o.free = state.free ? 1 : 0; o.gl = state.gl == null ? 50 : state.gl; o.gw = state.gw || 0; o.gy = state.gy == null ? -3 : state.gy;
+    return o;
+  }
+  function clampInt(v, a, b, d) { v = Math.round(Number(v)); if (!isFinite(v)) v = d; return Math.min(b, Math.max(a, v)); }
+  function sanitize(h) {
+    var o = Object.assign({}, HairGen.DEFAULTS);
+    if (h && typeof h === 'object') {
+      var st = String(h.style || 'none');
+      o.style = HairGen.STYLE_LIST.some(function (s) { return s[0] === st; }) ? st : 'none';
+      if (/^#[0-9a-f]{6}$/i.test(String(h.color || ''))) o.color = String(h.color).toLowerCase();
+      SLIDERS.forEach(function (s) {
+        if (h[s.id] !== undefined) {
+          var d = HairGen.DEFAULTS[s.id];
+          if (s.id === 'part') { var p = clampInt(h.part, 0, 90, 0); o.part = p >= 10 ? p : 0; }
+          else o[s.id] = clampInt(h[s.id], 0, 100, d);
+        }
+      });
+      if (h.part === undefined) o.part = 0;
+      o.locks = Array.isArray(h.locks) ? h.locks.slice(0, 800).map(cleanLock) : []; o.base = h.base ? 1 : 0; o.free = h.free ? 1 : 0; o.gl = clampInt(h.gl == null ? 50 : h.gl, 0, 100, 50); o.gw = clampInt(h.gw, 0, 100, 0); o.gy = clampInt(h.gy == null ? -3 : h.gy, -20, 10, -3);
+    }
+    return o;
+  }
+
+  // ------------------------------------------------------------------ 3D 장면
+  var canvas = $('#cv'), stage = $('#stage');
+  var hasGL = true, renderer = null, scene, camera, controls, hairMesh, hairMat, capMesh, capMat, faceGroup, guideGroup, grid;
+  var curHair = null;           // 마지막으로 만든 메시 결과
+
+  function srgbColor(hex) { var c = new THREE.Color(); c.set(hex); if (c.convertSRGBToLinear) c.convertSRGBToLinear(); return c; }
+
+  function initScene() {
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    } catch (e) { hasGL = false; $('#stat').textContent = '이 기기에서는 3D를 쓸 수 없어요'; return; }
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setClearColor(0x000000, 0);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(33, 1, 0.05, 40);
+    camera.position.set(1.5, 1.6, 1.9);
+    controls = new THREE.OrbitControls(camera, canvas);
+    controls.target.set(0, 1.3, 0); controls.enableDamping = true; controls.dampingFactor = 0.12;
+    controls.minDistance = 0.8; controls.maxDistance = 9; controls.autoRotateSpeed = 2.2;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a93a6, 0.95));
+    var key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(2.2, 3.2, 3); scene.add(key);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(-2.5, 1.5, -2.5); scene.add(fill);
+
+    grid = new THREE.GridHelper(4, 40, 0x8c93a3, 0xb4bac7);
+    grid.material.transparent = true; grid.material.opacity = 0.35; scene.add(grid);
+
+    // 캡슐 몸(높이 1.8 / 반지름 0.45 / 바닥 y=0)
+    var cg = HairGen.capsule(R, 1.8, 40, 14), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(cg.pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(cg.nrm, 3));
+    geo.setIndex(new THREE.BufferAttribute(cg.idx, 1));
+    capMat = new THREE.MeshStandardMaterial({ color: srgbColor(view.body), roughness: 0.8, metalness: 0 });
+    capMesh = new THREE.Mesh(geo, capMat); scene.add(capMesh);
+
+    // 얼굴 가이드(눈 · 입 위치 확인용 — 내보내지 않는다)
+    faceGroup = new THREE.Group();
+    var dark = new THREE.MeshBasicMaterial({ color: srgbColor('#2b2f36') });
+    [-1, 1].forEach(function (sx) {
+      var x = 0.16 * sx, y = 1.26, z = Math.sqrt(Math.max(R * R - x * x - (y - HEAD_Y) * (y - HEAD_Y), 0));
+      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 16, 12), dark);
+      eye.position.set(x, y, z); eye.scale.set(1, 1.25, 0.35); eye.lookAt(x * 2, y, z * 2 + 1); faceGroup.add(eye);
+    });
+    var mouth = new THREE.Mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshBasicMaterial({ color: srgbColor('#2b2f36'), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    mouth.scale.set(1.5, 0.4, 1); mouth.position.set(0, 1.12, R + 0.002); faceGroup.add(mouth);
+    scene.add(faceGroup);
+
+    // 높이 기준선
+    guideGroup = new THREE.Group();
+    function ring(y, rad, hex) {
+      var pts = []; for (var i = 0; i <= 96; i++) { var a = i / 96 * Math.PI * 2; pts.push(new THREE.Vector3(Math.sin(a) * rad, y, Math.cos(a) * rad)); }
+      var l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: hex })); return l;
+    }
+    guideGroup.add(ring(HairGen.STRAND_FLOOR_Y, 0.62, 0xe0453a));
+    guideGroup.add(ring(HairGen.HAIRLINE_MIN_Y, 0.58, 0x18a7c9));
+    guideGroup.add(ring(HEAD_Y, 0.54, 0x9aa1b0));
+    scene.add(guideGroup);
+
+    hairMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
+    hairMat.color = srgbColor(state.color);
+    hairMesh = new THREE.Mesh(new THREE.BufferGeometry(), hairMat);
+    hairMesh.position.set(0, HEAD_Y, 0); hairMesh.frustumCulled = false; scene.add(hairMesh);
+    applyView();
+    resize();
+  }
+
+  function applyView() {
+    if (!hasGL) return;
+    faceGroup.visible = view.face; guideGroup.visible = view.guide; capMesh.visible = view.capsule;
+    hairMat.wireframe = view.wire; controls.autoRotate = view.rotate;
+    capMat.color = srgbColor(view.body);
+    $('#guideNote').hidden = !view.guide;
+  }
+
+  function resize() {
+    if (!hasGL) return;
+    var w = Math.max(10, stage.clientWidth), h = Math.max(10, stage.clientHeight);
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+
+  // 카메라 프리셋(부드럽게 이동)
+  var tween = null;
+  var VIEWS = {
+    front: { t: [0, 1.32, 0], p: [0, 1.4, 2.15] }, side: { t: [0, 1.32, 0], p: [2.15, 1.4, 0] },
+    back: { t: [0, 1.32, 0], p: [0, 1.4, -2.15] }, top: { t: [0, 1.35, 0], p: [0, 3.6, 0.02] },
+    q34: { t: [0, 1.3, 0], p: [1.5, 1.6, 1.9] }, full: { t: [0, 0.92, 0], p: [2.2, 1.3, 4.6] }
+  };
+  function goView(name) {
+    if (!hasGL || !VIEWS[name]) return;
+    var v = VIEWS[name];
+    tween = { t0: performance.now(), dur: 450, fp: camera.position.clone(), ft: controls.target.clone(), tp: new THREE.Vector3(v.p[0], v.p[1], v.p[2]), tt: new THREE.Vector3(v.t[0], v.t[1], v.t[2]) };
+  }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!hasGL || document.hidden) return;
+    if (tween) {
+      var k = Math.min(1, (now - tween.t0) / tween.dur), e = k * k * (3 - 2 * k);
+      camera.position.lerpVectors(tween.fp, tween.tp, e); controls.target.lerpVectors(tween.ft, tween.tt, e);
+      if (k >= 1) tween = null;
+    }
+    controls.update(); renderer.render(scene, camera);
+  }
+
+  // ------------------------------------------------------------------ 메시 갱신
+  var rebuildQueued = false, draftFlag = false, lastMs = 0;
+  function scheduleRebuild(draft) {
+    draftFlag = draft;
+    if (rebuildQueued) return; rebuildQueued = true;
+    requestAnimationFrame(function () { rebuildQueued = false; rebuildHair(draftFlag); });
+  }
+  function rebuildHair(draft) {
+    var dens = draft ? Math.min(view.quality, 0.3) : view.quality;
+    var t0 = performance.now();
+    var m = HairGen.build(hairJson(), R, dens);
+    lastMs = performance.now() - t0; curHair = m;
+    updateStats(m, draft);
+    if (!hasGL) return;
+    hairMesh.geometry.dispose();
+    var g = new THREE.BufferGeometry();
+    if (m) {
+      var col = new Float32Array(m.verts * 3);
+      for (var i = 0; i < m.verts; i++) { var c = m.gray[i]; col[i * 3] = c; col[i * 3 + 1] = c; col[i * 3 + 2] = c; }
+      g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(m.nrm, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+    }
+    hairMesh.geometry = g; hairMesh.visible = !!m;
+  }
+  function updateStats(m, draft) {
+    if (!m) { $('#stat').textContent = '머리 없음'; $('#stat2').textContent = ''; return; }
+    var miny = Infinity; for (var i = 1; i < m.pos.length; i += 3) if (m.pos[i] < miny) miny = m.pos[i];
+    var worldMin = HEAD_Y + miny;
+    var bytes = m.verts * 40 + m.idx.length * 4;
+    $('#stat').innerHTML = '삼각형 <b>' + m.tris.toLocaleString('ko-KR') + '</b> · 정점 <b>' + m.verts.toLocaleString('ko-KR') + '</b> · ' + lastMs.toFixed(0) + 'ms' + (draft ? ' (조절 중)' : '');
+    $('#stat2').innerHTML = '최저 높이 <b>' + (worldMin * 100).toFixed(0) + 'cm</b> ' + (worldMin >= 0.5 - 0.005 ? '<span class="ok">✓ 하한(50cm) 이상</span>' : state.style === 'custom' && state.free ? '<span class="ok">캡슐 바닥까지 허용</span>' : '<span class="warn">하한 미만</span>') + ' · GLB 약 ' + (bytes / 1024 / 1024).toFixed(1) + 'MB';
+  }
+
+  // ------------------------------------------------------------------ UI
+  function visibility() {
+    var st = state.style, hasStyle = st !== 'none';
+    if (st === 'custom') return { len: 0, vol: 0, bangs: 0, wave: 0, curl: 0, part: 0, gap: 0, tie: 0, tail: 0, side: 0, bald: 0, _partChk: 0 };
+    var longLike = st === 'long' || st === 'loose' || st === 'halfup';
+    var partOn = st === 'part' || (longLike && state.part >= 10);
+    return {
+      len: hasStyle, vol: hasStyle, bangs: hasStyle && st !== 'baldback', wave: st === 'part' || longLike, curl: st === 'part' || longLike,
+      part: partOn, gap: partOn, tie: st === 'halfup', tail: st === 'halfup', side: st === 'mohawk', bald: st === 'baldback', _partChk: longLike
+    };
+  }
+  function cmText(id) {
+    var st = state.style, v = state[id], t = v / 100;
+    if (id === 'len') { if (st === 'none') return ''; return Math.round(HairGen.lenCm(st, v)) + 'cm'; }
+    if (id === 'tail') return Math.round((8 + 62 * t)) + 'cm';
+    if (id === 'side') return v === 0 ? '밀음' : (0.4 + 5 * t).toFixed(1) + 'cm';
+    if (id === 'gap') { var g = (0.0008 + 0.0117 * t + 0.02 * Math.pow(t, 4)) * 2 * 100; return g.toFixed(1) + 'cm'; }
+    return '';
+  }
+  function buildUI() {
+    var sg = $('#styles');
+    HairGen.STYLE_LIST.forEach(function (s) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = s[1]; b.dataset.style = s[0];
+      b.addEventListener('click', function () { setStyle(s[0]); }); sg.appendChild(b);
+    });
+    var sw = $('#swatches');
+    PALETTE.forEach(function (c) {
+      var b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', '머리색 ' + c);
+      b.addEventListener('click', function () { state.color = c; refreshUI(); applyColor(); save(); }); sw.appendChild(b);
+    });
+    var box = $('#sliders');
+    SLIDERS.forEach(function (s) {
+      var row = document.createElement('div'); row.className = 'row'; row.dataset.id = s.id;
+      row.innerHTML = '<label for="s_' + s.id + '"></label><input type="range" id="s_' + s.id + '" min="' + s.min + '" max="' + s.max + '" step="1"><span class="val"></span>';
+      box.appendChild(row);
+      var inp = $('input', row);
+      inp.addEventListener('input', function () { state[s.id] = +inp.value; if (s.id === 'part') lastPart = state.part; refreshValues(); scheduleRebuild(true); });
+      inp.addEventListener('change', function () { scheduleRebuild(false); save(); });
+    });
+    $('#color').addEventListener('input', function (e) { state.color = e.target.value; applyColor(); refreshUI(); });
+    $('#color').addEventListener('change', save);
+    $('#partChk').addEventListener('change', function (e) {
+      if (e.target.checked) state.part = lastPart >= 10 ? lastPart : 30; else { if (state.part >= 10) lastPart = state.part; state.part = 0; }
+      refreshUI(); scheduleRebuild(false); save();
+    });
+    [['vFace', 'face'], ['vGuide', 'guide'], ['vWire', 'wire'], ['vCap', 'capsule'], ['vRot', 'rotate']].forEach(function (p) {
+      $('#' + p[0]).addEventListener('change', function (e) { view[p[1]] = e.target.checked; applyView(); save(); });
+    });
+    $('#bodyColor').addEventListener('input', function (e) { view.body = e.target.value; applyView(); });
+    $('#bodyColor').addEventListener('change', save);
+    $('#quality').addEventListener('change', function (e) { view.quality = +e.target.value; scheduleRebuild(false); save(); });
+    $('#xCoord').addEventListener('change', function (e) { xopt.coord = e.target.value; save(); });
+    $('#xCap').addEventListener('change', function (e) { xopt.cap = e.target.checked; save(); });
+    $('#xVcol').addEventListener('change', function (e) { xopt.vcol = e.target.checked; save(); });
+    $$('[data-view]').forEach(function (b) { b.addEventListener('click', function () { goView(b.dataset.view); }); });
+    $('#btnZip').addEventListener('click', exportZip);
+    $('#btnQuick').addEventListener('click', exportZip);
+    $('#btnJsonSave').addEventListener('click', saveJsonFile);
+    $('#btnJson').addEventListener('click', openJson);
+    $('#btnB64').addEventListener('click', openBase64);
+    $('#btnRand').addEventListener('click', randomize);
+    $('#btnReset').addEventListener('click', function () { state = Object.assign({}, HairGen.DEFAULTS, { style: 'halfup' }); lastPart = 30; refreshUI(); applyColor(); scheduleRebuild(false); save(); toast('초기화했어요'); });
+    $('#mClose').addEventListener('click', closeModal);
+    $('#mCopy').addEventListener('click', copyModal);
+    $('#mApply').addEventListener('click', applyModal);
+    $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) closeModal(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  }
+  function refreshValues() {
+    SLIDERS.forEach(function (s) {
+      var row = $('.row[data-id="' + s.id + '"]'), v = state[s.id], t = cmText(s.id);
+      $('.val', row).textContent = v + (t ? ' · ' + t : '');
+    });
+  }
+  function refreshUI() {
+    var vis = visibility(), ov = LABEL_OVERRIDE[state.style] || {};
+    $$('#styles .chip').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.style === state.style)); });
+    SLIDERS.forEach(function (s) {
+      var row = $('.row[data-id="' + s.id + '"]');
+      row.hidden = !vis[s.id]; $('label', row).textContent = ov[s.id] || s.label;
+      var inp = $('input', row); inp.value = state[s.id] === 0 && s.id === 'part' ? lastPart : state[s.id];
+    });
+    refreshValues();
+    $('#partLine').hidden = !vis._partChk; $('#partChk').checked = state.part >= 10;
+    $('#color').value = state.color;
+    $$('#swatches button').forEach(function (b) { b.style.borderColor = b.style.background && rgbEq(b.style.background, state.color) ? 'var(--accent)' : 'var(--line)'; });
+    $('#adjHint').textContent = state.style === 'none' ? '(스타일을 골라 주세요)' : '';
+    refreshCustom();
+  }
+  function rgbEq(css, hex) {
+    var m = /rgb\((\d+),\s*(\d+),\s*(\d+)\)/.exec(css); if (!m) return css.toLowerCase() === hex.toLowerCase();
+    var h = '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + (+n).toString(16)).slice(-2); }).join('');
+    return h === hex.toLowerCase();
+  }
+  function applyColor() { if (hasGL) hairMat.color = srgbColor(state.color); }
+  function setStyle(id) {
+    state.style = id;
+    if (id === 'part' && state.part < 10) state.part = lastPart >= 10 ? lastPart : 30;
+    refreshUI(); scheduleRebuild(false); save();
+    if (id === 'custom') { view.wire = false; $('#vWire').checked = false; applyView(); }
+    if (id === 'custom' && !(state.locks || []).length) { $('[data-pre="long"]').click(); return; }
+    if (id === 'halfup') goView('back'); else if (id === 'mohawk') goView('q34'); else if (id === 'loose') goView('q34');
+  }
+  function randomize() {
+    var styles = ['crew', 'part', 'long', 'halfup', 'mohawk', 'baldback', 'loose'];
+    var r = function (a, b) { return Math.round(a + Math.random() * (b - a)); };
+    state.style = styles[r(0, styles.length - 1)];
+    state.len = r(10, 90); state.vol = r(10, 80); state.bangs = r(0, 80); state.wave = r(0, 80); state.curl = Math.random() < 0.3 ? r(10, 70) : 0;
+    state.part = Math.random() < 0.4 ? r(10, 90) : 0; state.gap = r(10, 90);
+    state.tie = r(0, 100); state.tail = r(10, 100); state.side = r(0, 70); state.bald = r(0, 100);
+    state.color = Math.random() < 0.7 ? PALETTE[r(0, PALETTE.length - 1)] : hslHex(r(0, 360), r(40, 85), r(30, 65));
+    if (state.part >= 10) lastPart = state.part; else if (state.style === 'part') state.part = lastPart;
+    refreshUI(); applyColor(); scheduleRebuild(false); save();
+  }
+  function hslHex(h, s, l) {
+    s /= 100; l /= 100; var k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+    var f = function (n) { var v = l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return ('0' + Math.round(v * 255).toString(16)).slice(-2); };
+    return '#' + f(0) + f(8) + f(4);
+  }
+
+  // ------------------------------------------------------------------ 토스트 / 모달
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('#toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('on'); }, 2800);
+  }
+  function openModal(text, msg) { $('#jsonText').value = text; $('#mMsg').textContent = msg || ''; $('#modal').classList.add('on'); }
+  function closeModal() { $('#modal').classList.remove('on'); }
+  function openJson() { openModal(JSON.stringify(hairJson(), null, 2), '수정해서 [적용]을 누르면 불러와요. { "hair": { … } } 형태도 받아요.'); $('#jsonText').select && $('#jsonText').select(); }
+  function copyText(text) {
+    return new Promise(function (resolve, reject) {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(resolve, function () { legacy(); }); } else legacy();
+      function legacy() { try { var ta = $('#jsonText'); ta.focus(); ta.select(); document.execCommand('copy') ? resolve() : reject(new Error('copy')); } catch (e) { reject(e); } }
+    });
+  }
+  function copyModal() { copyText($('#jsonText').value).then(function () { $('#mMsg').textContent = '복사했어요'; }, function () { $('#mMsg').textContent = '자동 복사가 막혀 있어요. 글자를 길게 눌러 직접 복사해 주세요.'; }); }
+  function applyModal() {
+    try {
+      var o = JSON.parse($('#jsonText').value); if (o && o.hair && typeof o.hair === 'object') o = o.hair;
+      var s = sanitize(o); state = s; if (state.part >= 10) lastPart = state.part;
+      refreshUI(); applyColor(); scheduleRebuild(false); save(); closeModal(); toast('불러왔어요');
+    } catch (e) { $('#mMsg').textContent = 'JSON 형식이 올바르지 않아요.'; }
+  }
+
+  // ------------------------------------------------------------------ 저장 / 불러오기(브라우저)
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ state: hairJson(), view: view, xopt: xopt, lastPart: lastPart })); } catch (e) { /* 저장소를 못 쓰면 그냥 넘어간다 */ }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY); if (!raw) return;
+      var d = JSON.parse(raw); if (!d || !d.state) return;
+      state = sanitize(d.state); if (d.view) Object.keys(view).forEach(function (k) { if (d.view[k] !== undefined) view[k] = d.view[k]; });
+      if (d.xopt) Object.keys(xopt).forEach(function (k) { if (d.xopt[k] !== undefined) xopt[k] = d.xopt[k]; });
+      if (d.lastPart) lastPart = d.lastPart;
+    } catch (e) { /* 저장된 값이 깨졌으면 기본값 */ }
+  }
+  function syncOptionUI() {
+    $('#vFace').checked = view.face; $('#vGuide').checked = view.guide; $('#vWire').checked = view.wire; $('#vCap').checked = view.capsule; $('#vRot').checked = view.rotate;
+    $('#bodyColor').value = view.body; $('#quality').value = String(view.quality);
+    if (!$('#quality').value) { $('#quality').value = '0.5'; view.quality = 0.5; }
+    $('#xCoord').value = xopt.coord; $('#xCap').checked = xopt.cap; $('#xVcol').checked = xopt.vcol;
+  }
+
+  // ------------------------------------------------------------------ 내보내기
+  var dl = null, dlState = 'checking';
+  function initDownloads() {
+    if (!(window.claude && typeof window.claude.use === 'function')) { dlState = 'none'; updateDlUI(); return; }
+    window.claude.use('downloads').then(function (ns) { dl = ns; dlState = ns ? 'ready' : 'none'; updateDlUI(); }, function () { dl = null; dlState = 'none'; updateDlUI(); });
+  }
+  function updateDlUI() {
+    var ok = dlState === 'ready';
+    $('#btnZip').disabled = !ok; $('#btnQuick').disabled = !ok; $('#btnJsonSave').disabled = !ok; $('#btnB64').hidden = ok || dlState === 'checking';
+    $('#dlNote').textContent = dlState === 'checking' ? '저장 기능을 확인하는 중…' : ok ? '' : '이 화면에서는 파일 저장을 쓸 수 없어요. 아래 “GLB Base64 텍스트”로 내용을 복사해 둘 수 있어요.';
+  }
+  function bytesOfString(s) { return new TextEncoder().encode(s); }
+  function makeGlb() {
+    var m = HairGen.build(hairJson(), R, view.quality);
+    if (!m) return null;
+    var extras = { hair: hairJson(), units: 'm', frontAxis: '+Z', upAxis: '+Y', headCenterY: HEAD_Y, capsule: { height: 1.8, radius: R }, density: view.quality };
+    var cap = xopt.cap && state.style !== 'custom' ? HairGen.capsule(R, 1.8, 40, 14) : null;
+    var glb = GlbExport.buildGlb({ hair: m, hairColor: state.color, vertexColors: xopt.vcol, capsule: cap, bodyColor: view.body, mode: xopt.coord, headY: HEAD_Y, extras: extras });
+    return { glb: glb, tris: m.tris };
+  }
+  function saveErr(e) {
+    var c = e && e.code;
+    if (c === 'declined') toast('저장을 취소했어요');
+    else if (c === 'rejected_extension' || c === 'extension_not_enabled') toast('이 화면에서는 .zip 저장이 막혀 있어요');
+    else if (c === 'host_unavailable') toast('이 앱에서는 파일을 저장할 수 없어요. 브라우저나 컴퓨터에서 열어 주세요');
+    else if (c === 'rate_limited') toast('잠시 후 다시 시도해 주세요');
+    else if (c === 'too_large') toast('파일이 너무 커요. 품질을 낮춰 주세요');
+    else toast('저장하지 못했어요');
+  }
+  function exportZip() {
+    if (state.style === 'none') { toast('스타일을 먼저 골라 주세요 (없음은 내보낼 머리가 없어요)'); return; }
+    if (!dl) { toast('이 화면에서는 저장을 쓸 수 없어요'); return; }
+    var made = makeGlb(); if (!made) { toast('내보낼 머리가 없어요'); return; }
+    var name = 'hair_' + state.style;
+    var zip = GlbExport.buildZip([{ name: name + '.glb', data: made.glb }, { name: name + '.json', data: bytesOfString(JSON.stringify(hairJson(), null, 2)) }]);
+    dl.save({ filename: name + '.zip', data: zip }).then(function () { toast('저장했어요 · ' + name + '.zip 안에 .glb 가 있어요'); }, saveErr);
+  }
+  function saveJsonFile() {
+    if (!dl) { toast('이 화면에서는 저장을 쓸 수 없어요'); return; }
+    dl.save({ filename: 'hair_' + state.style + '.json', data: JSON.stringify(hairJson(), null, 2) }).then(function () { toast('JSON을 저장했어요'); }, saveErr);
+  }
+  function openBase64() {
+    if (state.style === 'none') { toast('스타일을 먼저 골라 주세요'); return; }
+    var made = makeGlb(); if (!made) return;
+    var bin = '', u8 = made.glb, CH = 0x8000;
+    for (var i = 0; i < u8.length; i += CH) bin += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+    openModal(btoa(bin), 'GLB 파일을 Base64로 바꾼 글자예요(약 ' + (u8.length / 1024 / 1024).toFixed(1) + 'MB). 복사해서 Base64 디코더로 .glb 로 저장하세요.');
+  }
+
+  // ------------------------------------------------------------------ 직접 만들기
+  var LS = [
+    { id: 'u', label: '가로 위치', min: -180, max: 180 }, { id: 'e', label: '세로 위치', min: 0, max: 120 },
+    { id: 'len', label: '길이(cm)', min: 3, max: 200 }, { id: 'wid', label: '굵기(cm)', min: 1, max: 14 },
+    { id: 'drp', label: '늘어짐', min: 0, max: 100 }, { id: 'bend', label: '휨', min: 0, max: 100 },
+    { id: 'wave', label: '웨이브', min: 0, max: 100 }, { id: 'curl', label: 'C컬', min: 0, max: 100 }
+  ];
+  var LD = { u: 0, e: 45, len: 50, wid: 10, drp: 85, bend: 50, wave: 0, curl: 0 }, sel = -1, placeOn = true, bangOn = false, marker = null;
+  function locks() { return state.locks || (state.locks = []); }
+  function cleanLock(l) { var o = {}; LS.forEach(function (s) { o[s.id] = clampInt(l && l[s.id], s.min, s.max, LD[s.id]); }); return o; }
+  function isBang(l) { return Math.abs(l.u) < 55 && l.e <= 75; }   // 앞머리 = 정면 이마 위쪽 뭉치
+  function commit() { refreshUI(); scheduleRebuild(false); save(); }
+  function updMarker() {
+    if (!hasGL || !scene) return;
+    if (!marker) { marker = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3b6b, depthTest: false })); marker.renderOrder = 9; scene.add(marker); }
+    var l = locks()[sel]; marker.visible = state.style === 'custom' && !!l; if (!l) return;
+    var u = l.u * Math.PI / 180, e = l.e * Math.PI / 180, r = R + 0.01;
+    marker.position.set(r * Math.sin(e) * Math.sin(u), HEAD_Y + r * Math.cos(e), r * Math.sin(e) * Math.cos(u));
+  }
+  function refreshCustom() {
+    var on = state.style === 'custom'; $('#customCard').hidden = !on;
+    if (!on) { if (marker) marker.visible = false; if (bangOn) { $('#cBang').click(); if (bangOn) $('#cBang').click(); } return; }
+    var ls = locks(); if (sel >= ls.length) sel = ls.length - 1;
+    $('#cBase').checked = !!state.base; $('#cFree').checked = !!state.free;
+    var pb = $('#cPlace'); pb.setAttribute('aria-pressed', String(placeOn)); pb.textContent = placeOn ? '📍 찍기 켜짐' : '📍 찍기 꺼짐';
+    $('#cHint').textContent = '(뭉치 ' + ls.length + '개)';
+    var list = $('#cList'); list.innerHTML = '';
+    ls.forEach(function (l, i) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.style.minWidth = '38px'; b.textContent = i + 1;
+      b.setAttribute('aria-pressed', String(i === sel)); b.addEventListener('click', function () { sel = i; refreshCustom(); }); list.appendChild(b);
+    });
+    var cur = ls[sel];
+    $$('#cSliders2 .row').forEach(function (r) { r.hidden = !cur; if (cur) { var v = cur[r.dataset.lid]; $('input', r).value = v; $('.val', r).textContent = v; } });
+    $('#cDup').disabled = $('#cDel').disabled = !cur;
+    $$('#cSliders .row').forEach(function (r, i) { var k = ['gl', 'gw', 'gy'][i], v = state[k] == null ? [50, 0, -3][i] : state[k]; $('input', r).value = v; $('.val', r).textContent = v; });
+    updMarker();
+  }
+  function tapHead(e) {
+    if (state.style !== 'custom' || !placeOn || bangOn || !hasGL) return;
+    var rc = canvas.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height * 2 - 1));
+    var rt = new THREE.Raycaster(); rt.setFromCamera(nd, camera);
+    var hit = rt.ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(0, HEAD_Y, 0), R * 1.02), new THREE.Vector3());
+    if (!hit) return;
+    var x = hit.x, y = hit.y - HEAD_Y, z = hit.z, d = Math.hypot(x, y, z);
+    var E = Math.round(Math.acos(Math.max(-1, Math.min(1, y / d))) * 180 / Math.PI), U = Math.round(Math.atan2(x, z) * 180 / Math.PI);
+    if (E > 120) { toast('너무 아래쪽이에요'); return; }
+    if (locks().length >= 799) { toast('뭉치는 최대 800개예요'); return; }
+    var nl = cleanLock(Object.assign({}, locks()[sel] || LD, { u: U, e: E })); sel = locks().length; locks().push(nl);
+    if ($('#cMirror').checked && Math.abs(U) > 3 && Math.abs(U) < 177) locks().push(cleanLock(Object.assign({}, nl, { u: -U })));
+    commit();
+  }
+  function pickLock(e) {   // 탭한 자리에서 가장 가까운 앞머리 뭉치
+    var rc = canvas.getBoundingClientRect(), nd = new THREE.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height * 2 - 1));
+    var rt = new THREE.Raycaster(); rt.setFromCamera(nd, camera);
+    var c = new THREE.Vector3(0, HEAD_Y, 0), hit = rt.ray.intersectSphere(new THREE.Sphere(c, R * 1.02), new THREE.Vector3());
+    if (!hit) hit = rt.ray.closestPointToPoint(c, new THREE.Vector3());
+    var hv = hit.clone().sub(c).normalize(), best = -1, bd = 1e9;
+    locks().forEach(function (l, i) {
+      if (!isBang(l)) return;
+      var u = l.u * Math.PI / 180, ee = l.e * Math.PI / 180;
+      var d = hv.distanceTo(new THREE.Vector3(Math.sin(ee) * Math.sin(u), Math.cos(ee), Math.sin(ee) * Math.cos(u)));
+      if (d < bd) { bd = d; best = i; }
+    });
+    return bd < 0.9 ? best : -1;
+  }
+  function initCustom() {
+    var box = $('#cSliders');
+    LS.forEach(function (s) {
+      var r = document.createElement('div'); r.className = 'row'; r.dataset.lid = s.id;
+      r.innerHTML = '<label>' + s.label + '</label><input type="range" min="' + s.min + '" max="' + s.max + '" step="1"><span class="val"></span>'; $('#cSliders2').appendChild(r);
+      var inp = $('input', r);
+      inp.addEventListener('input', function () {
+        var l = locks()[sel]; if (!l) return; var pt = null;
+        if ($('#cMirror').checked && l.u !== 0) locks().forEach(function (o) { if (o !== l && o.u === -l.u && o.e === l.e) pt = o; });
+        l[s.id] = +inp.value; LD[s.id] = l[s.id]; if (pt) pt[s.id] = s.id === 'u' ? -l.u : l[s.id];
+        $('.val', r).textContent = l[s.id]; scheduleRebuild(true); updMarker();
+      });
+      inp.addEventListener('change', function () { scheduleRebuild(false); save(); });
+    });
+    [['gl', '전체 길이', 0, 100], ['gw', '웨이브', 0, 100], ['gy', '앞머리 끝선(cm)', -20, 10]].forEach(function (g) {
+      var r = document.createElement('div'); r.className = 'row';
+      r.innerHTML = '<label>' + g[1] + '</label><input type="range" min="' + g[2] + '" max="' + g[3] + '" step="1"><span class="val"></span>'; $('#cSliders').appendChild(r);
+      var inp = $('input', r);
+      inp.addEventListener('input', function () { state[g[0]] = +inp.value; $('.val', r).textContent = inp.value; scheduleRebuild(true); });
+      inp.addEventListener('change', function () { scheduleRebuild(false); save(); });
+    });
+    $('#cPlace').addEventListener('click', function () { placeOn = !placeOn; refreshCustom(); });
+    $('#cBase').addEventListener('change', function (e) { state.base = e.target.checked ? 1 : 0; scheduleRebuild(false); save(); });
+    $('#cFree').addEventListener('change', function (e) { state.free = e.target.checked ? 1 : 0; scheduleRebuild(false); save(); });
+    $('#cDel').addEventListener('click', function () { locks().splice(sel, 1); sel = Math.min(sel, locks().length - 1); commit(); });
+    $('#cDup').addEventListener('click', function () { var l = locks()[sel]; if (!l || locks().length >= 800) return; locks().push(cleanLock(Object.assign({}, l, { u: l.u + 12 > 180 ? l.u - 12 : l.u + 12 }))); sel = locks().length - 1; commit(); });
+    $('#cClear').addEventListener('click', function () { state.locks = []; sel = -1; commit(); toast('뭉치를 모두 지웠어요'); });
+    $('#cRing').addEventListener('click', function () {
+      var b = locks()[sel] || LD, N = Math.min(14, 800 - locks().length); if (N < 1) return;
+      for (var i = 0; i < N; i++) locks().push(cleanLock(Object.assign({}, b, { u: Math.round(-180 + 360 * i / 14) })));
+      sel = locks().length - 1; commit();
+    });
+    var PRE = { bob: { yb: -0.30, drp: 90, wave: 0, curl: 25 }, long: { yb: -0.75, drp: 90, wave: 0, curl: 0 }, curly: { yb: -0.42, drp: 85, wave: 40, curl: 30 }, floor: { yb: -1.3, drp: 92, wave: 0, curl: 0, free: 1 } };
+    $$('[data-pre]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = PRE[b.dataset.pre]; state.locks = []; state.base = 1; state.gl = 50; state.gw = 0; if (p.free) state.free = 1;
+        var nzf = function (x) { var a = Math.sin(x * 12.9898) * 43758.5453; return a - Math.floor(a) - 0.5; };
+        [12, 30, 48, 66, 84, 100].forEach(function (e, ri) {   // 위에서 아래로 층층이, 같은 밑선(yb)까지 내려오게
+          var n = Math.max(5, Math.round(2 * Math.PI * R * Math.sin(e * Math.PI / 180) / 0.09));
+          for (var i = 0; i < n; i++) {
+            var u = Math.round(-180 + 360 * (i + (ri % 2 ? 0.5 : 0) + 0.25 * nzf(i + ri * 31)) / n), yb = p.yb + 0.02 * nzf(i * 3 + ri * 7);
+            locks().push(cleanLock({ u: u, e: e, len: 110 * (R * Math.cos(e * Math.PI / 180) - yb), wid: 14, drp: p.drp, bend: 50, wave: p.wave, curl: p.curl }));
+          }
+        });
+        sel = locks().length - 1; commit(); toast('기본 머리를 채웠어요. 슬라이더로 다듬어 보세요');
+      });
+    });
+    $('#cUndo').addEventListener('click', function () {
+      var a = locks().pop(), b = locks()[locks().length - 1];
+      if (a && b && a.u !== 0 && b.u === -a.u && b.e === a.e) locks().pop();
+      sel = locks().length - 1; commit();
+    });
+    var bangMode = 0;   // 0 꺼짐, 1 전체, 2 하나씩
+    function setBang(m) {
+      bangMode = bangMode === m ? 0 : m; bangOn = bangMode > 0;
+      [['#cBang', 1, '✋ 앞머리 전체 드래그'], ['#cBang1', 2, '☝️ 앞머리 하나씩']].forEach(function (a) {
+        var b = $(a[0]), on = bangMode === a[1]; b.textContent = on ? a[2] + ' 켜짐' : a[2];
+        b.style.background = on ? 'var(--accent)' : ''; b.style.color = on ? 'var(--accent-ink)' : '';
+      });
+      if (hasGL) controls.enabled = !bangOn;
+      if (bangOn) { goView('front'); toast(bangMode === 2 ? '앞머리 하나를 잡고 드래그: ←→ 넘기기, ↑↓ 길이' : '앞머리를 드래그: ←→ 넘기기, ↑↓ 길이'); }
+    }
+    $('#cBang').addEventListener('click', function () { setBang(1); });
+    $('#cBang1').addEventListener('click', function () { setBang(2); });
+    var bg = null;
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!bangOn || state.style !== 'custom') return;
+      var one = -1;
+      if (bangMode === 2) { one = pickLock(e); if (one < 0) { toast('앞머리 쪽을 눌러 주세요'); return; } sel = one; refreshCustom(); }
+      bg = { x: e.clientX, y: e.clientY, s: locks().map(function (l, i) { return (bangMode === 2 ? i === one : isBang(l)) ? { b: l.bend, n: l.len } : null; }) };
+      try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* 무시 */ }
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!bg) return; var dx = e.clientX - bg.x, dy = e.clientY - bg.y;
+      locks().forEach(function (l, i) { var o = bg.s[i]; if (!o) return; l.bend = clampInt(o.b + dx * 0.35, 0, 100, 50); l.len = clampInt(o.n + dy * 0.35, 3, 200, 40); });
+      scheduleRebuild(true); refreshCustom();
+    });
+    function endBang() { if (!bg) return; bg = null; commit(); }
+    canvas.addEventListener('pointerup', endBang); canvas.addEventListener('pointercancel', endBang);
+    var dn = null;
+    canvas.addEventListener('pointerdown', function (e) { dn = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    canvas.addEventListener('pointerup', function (e) { if (!dn) return; var m = Math.hypot(e.clientX - dn.x, e.clientY - dn.y), dt = performance.now() - dn.t; dn = null; if (m < 7 && dt < 500) tapHead(e); });
+  }
+
+  // ------------------------------------------------------------------ 시작
+  load(); buildUI(); initCustom(); syncOptionUI(); refreshUI();
+  initScene(); applyColor(); applyView(); refreshCustom();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  rebuildHair(false); goView(state.style === 'halfup' ? 'back' : 'q34');
+  initDownloads();
+  requestAnimationFrame(loop);
+  window.__hairEditor = { state: function () { return hairJson(); }, rebuild: function () { rebuildHair(false); return curHair; }, setStyle: setStyle, setSlider: function (id, v) { state[id] = v; refreshUI(); rebuildHair(false); }, makeGlb: makeGlb, visibility: visibility, sanitize: sanitize };
+})();
+
+</script>
+</body>
+</html>
